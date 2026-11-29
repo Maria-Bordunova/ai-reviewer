@@ -4,7 +4,7 @@
 
 ## 2026-11-29 · Этап 1
 
-1. **OWNER-заглушка.** Путь модуля `github.com/OWNER/ai-pr-reviewer`, имя образа `ghcr.io/$(OWNER)/ai-pr-reviewer` в Makefile. Замена одной командой: `make rename-owner OWNER=<github-owner>` (`go mod edit -module` + `sed` по импортам и `ghcr.io/OWNER/`).
+1. **Путь модуля и образа.** Репозиторий `github.com/Maria-Bordunova/ai-reviewer`, поэтому модуль называется `github.com/Maria-Bordunova/ai-reviewer`. В TASK-001 было `github.com/OWNER/ai-pr-reviewer`, но путь модуля должен совпадать с репозиторием, иначе не работают `go install` и импорт. Образ `ghcr.io/maria-bordunova/ai-pr-reviewer`: GHCR требует нижний регистр, имя образа оставлено как в задаче. Владелец задан в одном месте: `OWNER ?=` в Makefile для образа и `go.mod` для модуля.
 2. **Направление зависимостей.** `internal/config` импортирует `internal/review` (тип `Severity`), а не наоборот. `review.Run` (этап 6) будет принимать собственные `review.Options`, а `cmd/` маппит в них `config.Config`. Так ядро не зависит от формата конфигурации, и нет цикла импортов.
 3. **`Severity`.** `Info=1 < Warning=2 < Error=3`, нулевое значение невалидно (неустановленный уровень ловит валидация). Реализует `encoding.TextMarshaler/TextUnmarshaler`, поэтому одинаково декодируется из YAML и JSON (ответ LLM).
 4. **Дополнительные поля конфига** (кроме перечисленных в ADR-0001 §4.8): `max_patch_bytes` (64 KiB), `max_batch_chars` (60 000), `llm_concurrency` (3), `request_timeout` (120s), `reviewers` ([]). Значения из примера ADR стали дефолтами: `provider: anthropic`, `language: ru`, `min_severity: warning`, `max_comments: 20`, `max_files: 50`, `linters.golangci: true`.

@@ -22,3 +22,4 @@
 - **Проверено:** `go build ./...`, `go test -race ./...` (config 98.9 %, review 100 %), `golangci-lint run` дал 0 issues. Smoke-тест бинаря: дефолты дают exit 0, `INPUT_PROVIDER=gemini` даёт exit 1.
 - **Исправлено после проверки:** избыточная ветка `errors.Is` в `main` (обе ветки возвращали 1); `xargs -r` в `rename-owner`.
 - **Версии actions** сверены через `git ls-remote`: checkout v7.0.1, setup-go v7.1.0, golangci-lint-action v9.3.0.
+- **После ревью пользователя:** OWNER-заглушка заменена реальным репозиторием `Maria-Bordunova/ai-reviewer` (найден через SSH-алиас `github.com-ai-reviewer`), цель `rename-owner` удалена как ненужная. Выбор модели по умолчанию отложен до этапа 5. Переход на `go.yaml.in/yaml/v3` одобрен. Установка Docker daemon, gh, act и gitleaks перенесена на время после этапа 6.
