@@ -1,0 +1,15 @@
+# IDE
+.idea/
+.vscode/
+
+# Build artifacts
+/bin/
+/dist/
+*.test
+coverage.out
+coverage.html
+
+# Local secrets / env
+.env
+.env.*
+*.local.json
