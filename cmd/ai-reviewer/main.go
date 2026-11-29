@@ -11,7 +11,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/OWNER/ai-pr-reviewer/internal/config"
+	"github.com/Maria-Bordunova/ai-reviewer/internal/config"
 )
 
 // Exit codes (see docs/CONTRACTS.md).

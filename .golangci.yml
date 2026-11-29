@@ -51,4 +51,4 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/OWNER/ai-pr-reviewer
+        - github.com/Maria-Bordunova/ai-reviewer

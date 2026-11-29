@@ -18,7 +18,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/OWNER/ai-pr-reviewer/internal/review"
+	"github.com/Maria-Bordunova/ai-reviewer/internal/review"
 )
 
 // DefaultPath is the config file location inside the checked-out repository.

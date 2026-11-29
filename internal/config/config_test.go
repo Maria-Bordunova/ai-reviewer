@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/OWNER/ai-pr-reviewer/internal/review"
+	"github.com/Maria-Bordunova/ai-reviewer/internal/review"
 )
 
 // env is a fake getenv backed by a map.

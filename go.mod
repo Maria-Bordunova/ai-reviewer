@@ -1,4 +1,4 @@
-module github.com/OWNER/ai-pr-reviewer
+module github.com/Maria-Bordunova/ai-reviewer
 
 go 1.26
 
