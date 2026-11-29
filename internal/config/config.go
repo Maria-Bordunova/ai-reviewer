@@ -1,4 +1,4 @@
-// Package config loads the reviewer configuration from .github/ai-review.yml,
+// Package config loads the reviewer configuration from .github/ai-domain.yml,
 // applies defaults and GitHub Action inputs (INPUT_* environment variables) and validates it.
 //
 // Precedence: Action inputs > config file > built-in defaults.
@@ -12,17 +12,17 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path"
 	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/Maria-Bordunova/ai-reviewer/internal/review"
+	"github.com/Maria-Bordunova/ai-reviewer/internal/domain"
+	"github.com/Maria-Bordunova/ai-reviewer/internal/glob"
 )
 
 // DefaultPath is the config file location inside the checked-out repository.
-const DefaultPath = ".github/ai-review.yml"
+const DefaultPath = ".github/ai-domain.yml"
 
 // Providers supported by the LLM adapter.
 const (
@@ -64,7 +64,7 @@ type Config struct {
 	Model          string          `yaml:"model"`
 	BaseURL        string          `yaml:"base_url"`
 	Language       string          `yaml:"language"`
-	MinSeverity    review.Severity `yaml:"min_severity"`
+	MinSeverity    domain.Severity `yaml:"min_severity"`
 	MaxComments    int             `yaml:"max_comments"`
 	MaxFiles       int             `yaml:"max_files"`
 	MaxPatchBytes  int             `yaml:"max_patch_bytes"`
@@ -82,7 +82,7 @@ func Default() Config {
 	return Config{
 		Provider:       ProviderAnthropic,
 		Language:       "ru",
-		MinSeverity:    review.SeverityWarning,
+		MinSeverity:    domain.SeverityWarning,
 		MaxComments:    20,
 		MaxFiles:       50,
 		MaxPatchBytes:  64 * 1024,
@@ -158,7 +158,7 @@ func (c *Config) ApplyInputs(getenv func(string) string) error {
 		c.BaseURL = v
 	}
 	if v := input(getenv, "min-severity"); v != "" {
-		s, err := review.ParseSeverity(v)
+		s, err := domain.ParseSeverity(v)
 		if err != nil {
 			return fmt.Errorf("%w: input min-severity: %w", ErrInvalid, err)
 		}
@@ -229,31 +229,14 @@ func (c Config) Validate() error {
 		errs = append(errs, fmt.Errorf("request_timeout must be > 0, got %s", c.RequestTimeout))
 	}
 	for _, g := range c.Exclude {
-		if err := ValidateGlob(g); err != nil {
-			errs = append(errs, err)
+		if err := glob.Validate(g); err != nil {
+			errs = append(errs, fmt.Errorf("exclude: %w", err))
 		}
 	}
 	if len(errs) == 0 {
 		return nil
 	}
 	return fmt.Errorf("%w: %w", ErrInvalid, errors.Join(errs...))
-}
-
-// ValidateGlob checks a slash-separated glob where each segment follows path.Match
-// syntax and "**" matches any number of segments.
-func ValidateGlob(g string) error {
-	if strings.TrimSpace(g) == "" {
-		return errors.New("exclude: empty pattern")
-	}
-	for _, seg := range strings.Split(g, "/") {
-		if seg == "**" {
-			continue
-		}
-		if _, err := path.Match(seg, ""); err != nil {
-			return fmt.Errorf("exclude: bad pattern %q: %w", g, err)
-		}
-	}
-	return nil
 }
 
 // Resolve builds the effective configuration for an Action run:
