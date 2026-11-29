@@ -1,0 +1,6 @@
+@@ -1,4 +1,4 @@
+ package svc
+ 
+-func Run() error { return nil }
++func Run(ctx context.Context) error { return nil }
+ 
