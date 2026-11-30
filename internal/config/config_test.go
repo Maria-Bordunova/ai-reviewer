@@ -21,7 +21,7 @@ func (e env) get(k string) string { return e[k] }
 // writeConfig writes a config file into a temp dir and returns env pointing to it.
 func writeConfig(t *testing.T, content string, extra env) env {
 	t.Helper()
-	p := filepath.Join(t.TempDir(), "ai-domain.yml")
+	p := filepath.Join(t.TempDir(), "ai-review.yml")
 	require.NoError(t, os.WriteFile(p, []byte(content), 0o600))
 	e := env{"INPUT_CONFIG-PATH": p}
 	for k, v := range extra {
@@ -213,12 +213,25 @@ func TestResolve_DefaultModelOnlyForAnthropic(t *testing.T) {
 	assert.Equal(t, DefaultAnthropicModel, cfg.Model)
 }
 
+func TestResolve_ReadsDefaultPathFromWorkdir(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".github"), 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".github", "ai-review.yml"), []byte("max_comments: 3\n"), 0o600))
+	t.Chdir(dir)
+
+	cfg, err := Resolve(env{}.get)
+	require.NoError(t, err)
+	assert.Equal(t, 3, cfg.MaxComments, "config at .github/ai-review.yml must be picked up without inputs")
+}
+
 func TestLoad_ReadError(t *testing.T) {
 	_, err := Load(t.TempDir()) // a directory cannot be read as a file
 	require.ErrorIs(t, err, ErrInvalid)
 }
 
 func TestPathFromInputs(t *testing.T) {
+	// Literal on purpose: this is a public contract (ADR-0001 §4.8), not just a constant.
+	assert.Equal(t, ".github/ai-review.yml", DefaultPath)
 	assert.Equal(t, DefaultPath, PathFromInputs(env{}.get))
 	assert.Equal(t, "cfg.yml", PathFromInputs(env{"INPUT_CONFIG-PATH": "cfg.yml"}.get))
 	assert.Equal(t, "cfg2.yml", PathFromInputs(env{"INPUT_CONFIG_PATH": "cfg2.yml"}.get))
