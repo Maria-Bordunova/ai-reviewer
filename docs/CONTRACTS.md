@@ -53,6 +53,18 @@
 
 Ретраи: rate limit (429, 403 с `Retry-After`/`X-RateLimit-Remaining: 0`) повторяется для любого метода; 5xx и сетевые ошибки повторяются только для GET/PATCH, но не для POST. Не больше 3 повторов, ожидание не дольше 60 с, таймаут на попытку 30 с.
 
+## Линтер-слой (golangci-lint)
+
+```
+git cat-file -e <base>^{commit}
+golangci-lint run --output.json.path=stdout --show-stats=false --issues-exit-code=0 \
+  --max-issues-per-linter=0 --max-same-issues=0 --new-from-rev=<base> ./dir1 ./dir2 …
+```
+
+- Выполняется в корне checkout с конфигом репозитория. Нужен полный clone (`fetch-depth: 0`), иначе ошибка.
+- Нет `.go` файлов в PR или нет бинаря: пустой результат, сообщение в логе, ошибки нет.
+- Находка: `source=golangci`, `category` по имени линтера, `message` = текст + ` (<linter>)`, severity из конфига линтера, иначе `typecheck` → error, остальное → warning.
+
 ## Маркеры в комментариях
 
 | Маркер | Где | Формат |

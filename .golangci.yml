@@ -3,6 +3,8 @@ version: "2"
 run:
   timeout: 5m
   tests: true
+  build-tags:
+    - integration
 
 linters:
   default: none
@@ -39,10 +41,10 @@ linters:
     presets:
       - std-error-handling
     rules:
-      # Tests write fixtures with fixed permissions and read paths from t.TempDir().
+      # Tests write fixtures, read paths from t.TempDir() and run git/sh helpers.
       - path: _test\.go
         linters: [gosec]
-        text: "G304|G306"
+        text: "G204|G304|G306"
 
 formatters:
   enable:

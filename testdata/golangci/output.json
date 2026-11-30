@@ -1,0 +1,62 @@
+{
+  "Issues": [
+    {
+      "FromLinter": "errcheck",
+      "Text": "Error return value of `os.Remove` is not checked",
+      "Severity": "",
+      "SourceLines": ["\tos.Remove(\"y\")"],
+      "Pos": {"Filename": "pkg/a.go", "Offset": 102, "Line": 13, "Column": 11},
+      "HunkPos": 14,
+      "ExpectNoLint": false,
+      "ExpectedNoLintLinter": ""
+    },
+    {
+      "FromLinter": "gosec",
+      "Text": "G304: Potential file inclusion via variable",
+      "Severity": "high",
+      "SourceLines": ["\tb, _ := os.ReadFile(p)"],
+      "Pos": {"Filename": "./cmd/tool/main.go", "Offset": 210, "Line": 21, "Column": 10},
+      "ExpectNoLint": false,
+      "ExpectedNoLintLinter": ""
+    },
+    {
+      "FromLinter": "revive",
+      "Text": "exported: exported function New should have comment or be unexported",
+      "Severity": "low",
+      "SourceLines": ["func New() error {"],
+      "Pos": {"Filename": "pkg/a.go", "Offset": 80, "Line": 12, "Column": 1},
+      "ExpectNoLint": false,
+      "ExpectedNoLintLinter": ""
+    },
+    {
+      "FromLinter": "typecheck",
+      "Text": ": # example.com/demo/pkg\npkg/a.go:11:6: declared and not used: unused\npkg/b.go:3:2: \"fmt\" imported and not used",
+      "Severity": "",
+      "SourceLines": ["package pkg"],
+      "Pos": {"Filename": "pkg/a.go", "Offset": 0, "Line": 1, "Column": 0},
+      "ExpectNoLint": false,
+      "ExpectedNoLintLinter": ""
+    },
+    {
+      "FromLinter": "typecheck",
+      "Text": "could not load package: unexpected layout",
+      "Severity": "",
+      "SourceLines": [],
+      "Pos": {"Filename": "pkg/c.go", "Offset": 0, "Line": 1, "Column": 0},
+      "ExpectNoLint": false,
+      "ExpectedNoLintLinter": ""
+    },
+    {
+      "FromLinter": "unparam",
+      "Text": "New - result 0 (error) is always nil",
+      "Severity": "",
+      "SourceLines": [],
+      "Pos": {"Filename": "pkg/a.go", "Offset": 80, "Line": 12, "Column": 6},
+      "ExpectNoLint": false,
+      "ExpectedNoLintLinter": ""
+    }
+  ],
+  "Report": {
+    "Linters": [{"Name": "errcheck", "Enabled": true}, {"Name": "gosec", "Enabled": true}]
+  }
+}
