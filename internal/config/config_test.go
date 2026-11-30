@@ -205,11 +205,20 @@ func TestResolve_InputsOverrideFile(t *testing.T) {
 	}
 }
 
-func TestResolve_DefaultModelOnlyForAnthropic(t *testing.T) {
-	cfg, err := Resolve(writeConfig(t, "", env{"INPUT_PROVIDER": "Anthropic"}).get)
+func TestResolve_DefaultModels(t *testing.T) {
+	for provider, want := range map[string]string{
+		"Anthropic": DefaultAnthropicModel,
+		"googleai":  DefaultGoogleAIModel,
+	} {
+		cfg, err := Resolve(writeConfig(t, "", env{"INPUT_PROVIDER": provider}).get)
+		require.NoError(t, err, provider)
+		assert.Equal(t, want, cfg.Model, provider)
+	}
+
+	cfg, err := Resolve(writeConfig(t, "provider: googleai\nmodel: gemini-2.5-pro\n", nil).get)
 	require.NoError(t, err)
-	assert.Equal(t, ProviderAnthropic, cfg.Provider)
-	assert.Equal(t, DefaultAnthropicModel, cfg.Model)
+	assert.Equal(t, ProviderGoogleAI, cfg.Provider)
+	assert.Equal(t, "gemini-2.5-pro", cfg.Model, "explicit model wins")
 }
 
 func TestResolve_ReadsDefaultPathFromWorkdir(t *testing.T) {

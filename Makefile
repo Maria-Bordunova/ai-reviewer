@@ -4,7 +4,7 @@ OWNER   ?= maria-bordunova
 IMAGE   ?= ghcr.io/$(OWNER)/ai-pr-reviewer
 VERSION ?= dev
 
-.PHONY: build test cover lint docker tidy
+.PHONY: build test cover lint docker tidy smoke-googleai
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/ai-reviewer ./cmd/ai-reviewer
@@ -24,3 +24,8 @@ docker:
 tidy:
 	go mod tidy
 
+
+# Live call to Google AI Studio (Gemini API). Needs AI_REVIEW_API_KEY in the environment;
+# AI_REVIEW_MODEL optionally overrides the default model.
+smoke-googleai:
+	go test -tags integration -count=1 -run GoogleAILive -v ./internal/llm/genkit
