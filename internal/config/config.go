@@ -29,11 +29,15 @@ const (
 	ProviderAnthropic        = "anthropic"
 	ProviderOpenAICompatible = "openai-compatible"
 	ProviderOllama           = "ollama"
+	ProviderGoogleAI         = "googleai" // Google AI Studio (Gemini API), API key auth
 )
 
-// DefaultAnthropicModel is used when provider is anthropic and no model is configured.
-// Other providers have no sensible default and require an explicit model.
-const DefaultAnthropicModel = "claude-sonnet-4-5"
+// Default models used when no model is configured. openai-compatible and ollama
+// have no sensible default and require an explicit model.
+const (
+	DefaultAnthropicModel = "claude-sonnet-4-5"
+	DefaultGoogleAIModel  = "gemini-3.7-flash"
+)
 
 // BuiltinExclude are path globs that are always skipped (ADR-0001 §4.3),
 // in addition to the user-provided Exclude list.
@@ -185,8 +189,13 @@ func splitList(v string) []string {
 // applyDerived fills values that depend on other fields.
 func (c *Config) applyDerived() {
 	c.Provider = strings.ToLower(strings.TrimSpace(c.Provider))
-	if c.Model == "" && c.Provider == ProviderAnthropic {
-		c.Model = DefaultAnthropicModel
+	if c.Model == "" {
+		switch c.Provider {
+		case ProviderAnthropic:
+			c.Model = DefaultAnthropicModel
+		case ProviderGoogleAI:
+			c.Model = DefaultGoogleAIModel
+		}
 	}
 }
 
@@ -194,13 +203,13 @@ func (c *Config) applyDerived() {
 func (c Config) Validate() error {
 	var errs []error
 	switch c.Provider {
-	case ProviderAnthropic, ProviderOllama:
+	case ProviderAnthropic, ProviderOllama, ProviderGoogleAI:
 	case ProviderOpenAICompatible:
 		if c.BaseURL == "" {
 			errs = append(errs, errors.New("base_url is required for provider openai-compatible"))
 		}
 	default:
-		errs = append(errs, fmt.Errorf("provider %q is not supported (want anthropic|openai-compatible|ollama)", c.Provider))
+		errs = append(errs, fmt.Errorf("provider %q is not supported (want anthropic|openai-compatible|ollama|googleai)", c.Provider))
 	}
 	if c.Model == "" {
 		errs = append(errs, fmt.Errorf("model is required for provider %q", c.Provider))
