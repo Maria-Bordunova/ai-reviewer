@@ -8,9 +8,9 @@
 
 | Поле | Тип | По умолчанию | Валидация |
 |---|---|---|---|
-| `provider` | string | `anthropic` | `anthropic` \| `openai-compatible` \| `ollama` (без учёта регистра) |
-| `model` | string | `claude-sonnet-4-5` только для `anthropic` | обязательна для остальных провайдеров |
-| `base_url` | string | `""` | `http(s)://…`; обязателен для `openai-compatible` |
+| `provider` | string | `anthropic` | `anthropic` \| `openai-compatible` \| `ollama` \| `googleai` (без учёта регистра; `googleai` — Google AI Studio / Gemini API) |
+| `model` | string | `claude-sonnet-4-5` для `anthropic`, `gemini-3.7-flash` для `googleai` | обязательна для `openai-compatible` и `ollama` |
+| `base_url` | string | `""` | `http(s)://…`; обязателен для `openai-compatible`; для `googleai` необязателен (прокси/шлюз вместо `generativelanguage.googleapis.com`) |
 | `language` | string | `ru` | не пустой; влияет только на текст, который пишет LLM (находки и абзац summary). Служебный текст summary и сообщения golangci-lint всегда на английском |
 | `min_severity` | string | `warning` | `info` \| `warning` \| `error` |
 | `max_comments` | int | 20 | > 0 |
@@ -64,6 +64,13 @@ golangci-lint run --output.json.path=stdout --show-stats=false --issues-exit-cod
 - Выполняется в корне checkout с конфигом репозитория. Нужен полный clone (`fetch-depth: 0`), иначе ошибка.
 - Нет `.go` файлов в PR или нет бинаря: пустой результат, сообщение в логе, ошибки нет.
 - Находка: `source=golangci`, `category` по имени линтера, `message` = текст + ` (<linter>)`, severity из конфига линтера, иначе `typecheck` → error, остальное → warning.
+
+## LLM-слой (Genkit)
+
+- Ключ провайдера читается только из `AI_REVIEW_API_KEY` (в Action — input `api-key`). Переменные `GEMINI_API_KEY`/`GOOGLE_API_KEY`, которые плагин Genkit читает сам, не используются: ключ всегда передаётся плагину явно, при пустом ключе `New` возвращает `ErrNoAPIKey`.
+- `googleai`: плагин `plugins/googlegenai` (Genkit v1.14.0), backend Gemini API; ключ уходит заголовком `x-goog-api-key`, модель адресуется как `googleai/<model>`.
+- Вызовы: `GenerateData[T](ctx, client, system, prompt)` — структурированный JSON-ответ по схеме типа `T`; системный промпт и пользовательские данные передаются раздельно. `temperature` фиксирована (0.2), таймаут на вызов — `request_timeout`.
+- Smoke-проверка: `AI_REVIEW_API_KEY=… make smoke-googleai` (опционально `AI_REVIEW_MODEL=…`).
 
 ## Маркеры в комментариях
 

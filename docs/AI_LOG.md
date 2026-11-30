@@ -72,3 +72,15 @@
 - **Ключевые решения:** DECISIONS-LOG №31–39.
 - **Проверено:** `go test -race ./...` (lint/golangci 98 %), `go test -tags integration` (PASS), `golangci-lint run` дал 0 issues.
 - **Исправлено после проверки:** gosec G204 на `exec.CommandContext` подавлен с обоснованием (команда и аргументы формируются кодом пакета, shell не используется), в тестах исключён правилом; unused-parameter в тесте.
+
+## Genkit + Google AI Studio · 2026-11-30
+
+- **Поручено:** до этапа 5 настроить Genkit для работы с Google AI Studio (Gemini) по API-ключу.
+- **Сделано:**
+  - ветка `feat/genkit-googleai` от `main` после мержа PR #4;
+  - API Genkit v1.14.0 и плагина `googlegenai` сверено по исходникам в module cache (`GoogleAI{APIKey, BaseURL, HTTPClient}`, поведение `Init` без ключа, `ModelRef`, `genkit.GenerateData`, каталог моделей);
+  - `config`: провайдер `googleai`, модель по умолчанию `gemini-3.7-flash`;
+  - `internal/llm/genkit`: `New` (один плагин по провайдеру, ключ только из `AI_REVIEW_API_KEY`), `GenerateData[T]`, `Ping`;
+  - юнит-тесты на `httptest`-фейке Gemini API; живой smoke-тест под тегом `integration` и цель `make smoke-googleai`.
+- **Ключевые решения:** DECISIONS-LOG №40–45.
+- **Проверено:** `go test -race ./...` (llm/genkit 89,5 %), `go test -tags integration` (живой тест пропущен без ключа), `golangci-lint run` дал 0 issues. Живой вызов с реальным ключом не выполнялся: ключа в окружении агента нет.
