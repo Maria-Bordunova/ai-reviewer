@@ -37,3 +37,16 @@
 - **Ключевые решения:** DECISIONS-LOG №12–20.
 - **Проверено:** `go build`, `go test -race ./...` (diff 98.3 %, report 100 %, glob 100 %, config 98.8 %, domain 100 %), `golangci-lint run` дал 0 issues.
 - **Исправлено после проверки:** фикстура `no_trailing_newline.patch` была сгенерирована неверно (`printf` повторно применил формат и склеил строки), пересоздана.
+
+## Этап 3: адаптер GitHub · 2026-11-30
+
+- **Поручено:** `internal/vcs/github`: получение PR и файлов с пагинацией, комментарии бота, review (`COMMENT`, `line` + `side: RIGHT`), upsert summary; ретраи на rate limit и 5xx, таймауты; тесты на `httptest`.
+- **Сделано:**
+  - ветка `feat/stage-3-github-adapter` от `main` после мержа PR #1;
+  - go-github v93.0.0. API сверен по `go doc` и исходникам: в v93 `NewClient` принимает опции, `CreateComment` принимает `IssueCommentRequest` по значению, есть итераторы `*Iter` с пагинацией;
+  - `client.go`: `New(Options)`, `GetPullRequest`, `ListBotComments` (inline-комментарии и summary), `CreateReview`, `UpsertSummary`;
+  - `retry.go`: `http.RoundTripper` с политикой ретраев (DECISIONS-LOG №23) и таймаутом на попытку;
+  - тесты на fake API (`httptest` + `ServeMux` с журналом запросов): пути, методы, JSON-тела, пагинация по `Link`, PATCH вместо дубля, фильтр по автору и маркеру, подделанный/процитированный маркер, GHES base URL, полная таблица ретраев, повтор тела POST, таймаут попытки, отмена контекста, отсутствие токена в логах.
+- **Ключевые решения:** DECISIONS-LOG №21–27. Отдельно по `language`: по решению пользователя оставлено как есть и описано в CONTRACTS.
+- **Проверено:** `go build`, `go test -race ./...` (vcs/github 94.3 %), `golangci-lint run` дал 0 issues.
+- **Исправлено после проверки:** в тесте upsert был SHA `old1234`, который не hex, поэтому маркер справедливо не распознавался; govet `inline` потребовал заменить `github.Ptr` на `new(expr)` из Go 1.26.
