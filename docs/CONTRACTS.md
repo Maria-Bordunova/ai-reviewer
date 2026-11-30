@@ -11,7 +11,7 @@
 | `provider` | string | `anthropic` | `anthropic` \| `openai-compatible` \| `ollama` (без учёта регистра) |
 | `model` | string | `claude-sonnet-4-5` только для `anthropic` | обязательна для остальных провайдеров |
 | `base_url` | string | `""` | `http(s)://…`; обязателен для `openai-compatible` |
-| `language` | string | `ru` | не пустой |
+| `language` | string | `ru` | не пустой; влияет только на текст, который пишет LLM (находки и абзац summary). Служебный текст summary и сообщения golangci-lint всегда на английском |
 | `min_severity` | string | `warning` | `info` \| `warning` \| `error` |
 | `max_comments` | int | 20 | > 0 |
 | `max_files` | int | 50 | > 0 |
@@ -38,6 +38,20 @@
 | `reviewers` | `INPUT_REVIEWERS` | | `reviewers` (через запятую/перевод строки) |
 
 Секреты (`github-token`, `api-key`) в `Config` не попадают и обрабатываются адаптерами (этапы 3 и 5).
+
+## Взаимодействие с GitHub API
+
+| Операция | Запрос | Примечания |
+|---|---|---|
+| PR | `GET /repos/{o}/{r}/pulls/{n}` | title, body, base/head SHA |
+| Файлы PR | `GET /repos/{o}/{r}/pulls/{n}/files?per_page=100` | пагинация по `Link` (GitHub отдаёт не больше 3000 файлов) |
+| Комментарии бота | `GET …/pulls/{n}/comments`, `GET …/issues/{n}/comments` | «наши» = маркер `<!-- ai-reviewer:` + автор `github-actions[bot]` |
+| Review | `POST …/pulls/{n}/reviews` | `event: COMMENT`, `commit_id: head`, комментарии `{path, line, side: RIGHT, body}`; без комментариев и тела запрос не отправляется |
+| Summary | `PATCH /repos/{o}/{r}/issues/comments/{id}` или `POST …/issues/{n}/comments` | обновляется первый наш комментарий с маркером summary в начале тела, иначе создаётся новый |
+
+Права: `contents: read`, `pull-requests: write`. Токен отправляется только в заголовке `Authorization` и в логи не попадает.
+
+Ретраи: rate limit (429, 403 с `Retry-After`/`X-RateLimit-Remaining: 0`) повторяется для любого метода; 5xx и сетевые ошибки повторяются только для GET/PATCH, но не для POST. Не больше 3 повторов, ожидание не дольше 60 с, таймаут на попытку 30 с.
 
 ## Маркеры в комментариях
 
