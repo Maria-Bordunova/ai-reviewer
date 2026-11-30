@@ -1,6 +1,7 @@
 package config
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -24,9 +25,7 @@ func writeConfig(t *testing.T, content string, extra env) env {
 	p := filepath.Join(t.TempDir(), "ai-review.yml")
 	require.NoError(t, os.WriteFile(p, []byte(content), 0o600))
 	e := env{"INPUT_CONFIG-PATH": p}
-	for k, v := range extra {
-		e[k] = v
-	}
+	maps.Copy(e, extra)
 	return e
 }
 

@@ -35,17 +35,17 @@ func TestSummaryBody_Golden(t *testing.T) {
 		LLMSummary:  "The change adds context propagation.\n<!-- injected -->",
 		Findings: FindingSelection{
 			Inline: []Finding{
-				{Finding: domain.Finding{Source: domain.SourceGolangci, Path: "a.go", Line: 1, Severity: domain.SeverityError, Message: "x"}},
-				{Finding: domain.Finding{Source: domain.SourceLLM, Path: "a.go", Line: 2, Severity: domain.SeverityWarning, Message: "y"}},
-				{Finding: domain.Finding{Source: domain.SourceLLM, Path: "b.go", Line: 3, Severity: domain.SeverityWarning, Message: "z"}},
+				{Source: domain.SourceGolangci, Path: "a.go", Line: 1, Severity: domain.SeverityError, Message: "x"},
+				{Source: domain.SourceLLM, Path: "a.go", Line: 2, Severity: domain.SeverityWarning, Message: "y"},
+				{Source: domain.SourceLLM, Path: "b.go", Line: 3, Severity: domain.SeverityWarning, Message: "z"},
 			},
 			OutsideDiff: []Finding{
-				{Finding: domain.Finding{Path: "c.go", Line: 10, Severity: domain.SeverityError, Message: "caller\nbreaks"}},
+				{Path: "c.go", Line: 10, Severity: domain.SeverityError, Message: "caller\nbreaks"},
 			},
 			Overflow: 4,
 		},
 		Files: FileSelection{
-			Files:   []ReviewFile{{ChangedFile: domain.ChangedFile{Path: "a.go"}}, {ChangedFile: domain.ChangedFile{Path: "b.go"}}},
+			Files:   []ReviewFile{{Path: "a.go"}, {Path: "b.go"}},
 			Skipped: []SkippedFile{{Path: "vendor/x.go", Reason: SkipExcluded}, {Path: "big.go", Reason: SkipPatchLimit}},
 		},
 		Warnings:      []string{"llm: batch 2 timed out"},
@@ -73,7 +73,7 @@ func TestSummaryBody_Minimal(t *testing.T) {
 func TestSummaryBody_CapsOutsideDiff(t *testing.T) {
 	var out []Finding
 	for i := range maxOutsideDiff + 5 {
-		out = append(out, Finding{Finding: domain.Finding{Path: "x.go", Line: i + 1, Severity: domain.SeverityWarning, Message: "m"}})
+		out = append(out, Finding{Path: "x.go", Line: i + 1, Severity: domain.SeverityWarning, Message: "m"})
 	}
 	body := SummaryBody(SummaryInput{HeadSHA: "abc1234", Findings: FindingSelection{OutsideDiff: out}})
 	assert.Equal(t, maxOutsideDiff, strings.Count(body, "`x.go:"))
