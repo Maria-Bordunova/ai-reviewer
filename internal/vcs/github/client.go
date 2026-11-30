@@ -141,7 +141,7 @@ func (c *Client) GetPullRequest(ctx context.Context, owner, repo string, n int) 
 // marker and, when BotLogin is set, is authored by that login.
 func (c *Client) ListBotComments(ctx context.Context, pr domain.PullRequest) ([]domain.ExistingComment, error) {
 	var out []domain.ExistingComment
-	reviewOpts := &gh.PullRequestListCommentsOptions{ListOptions: gh.ListOptions{PerPage: perPage}}
+	reviewOpts := &gh.PullRequestListCommentsOptions{PerPage: perPage}
 	for cm, err := range c.gh.PullRequests.ListCommentsIter(ctx, pr.Owner, pr.Repo, pr.Number, reviewOpts) {
 		if err != nil {
 			return nil, fmt.Errorf("github: list review comments of #%d: %w", pr.Number, err)
@@ -222,7 +222,7 @@ func (c *Client) UpsertSummary(ctx context.Context, pr domain.PullRequest, body 
 
 func (c *Client) listIssueComments(ctx context.Context, pr domain.PullRequest) ([]*gh.IssueComment, error) {
 	var out []*gh.IssueComment
-	opts := &gh.IssueListCommentsOptions{ListOptions: gh.ListOptions{PerPage: perPage}}
+	opts := &gh.IssueListCommentsOptions{PerPage: perPage}
 	for cm, err := range c.gh.Issues.ListCommentsIter(ctx, pr.Owner, pr.Repo, pr.Number, opts) {
 		if err != nil {
 			return nil, fmt.Errorf("github: list issue comments of #%d: %w", pr.Number, err)

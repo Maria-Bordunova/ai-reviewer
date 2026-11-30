@@ -1,4 +1,4 @@
-// Package config loads the reviewer configuration from .github/ai-domain.yml,
+// Package config loads the reviewer configuration from .github/ai-review.yml,
 // applies defaults and GitHub Action inputs (INPUT_* environment variables) and validates it.
 //
 // Precedence: Action inputs > config file > built-in defaults.
@@ -22,7 +22,7 @@ import (
 )
 
 // DefaultPath is the config file location inside the checked-out repository.
-const DefaultPath = ".github/ai-domain.yml"
+const DefaultPath = ".github/ai-review.yml"
 
 // Providers supported by the LLM adapter.
 const (

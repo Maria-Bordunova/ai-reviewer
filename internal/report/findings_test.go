@@ -159,10 +159,8 @@ func TestSelectFindings(t *testing.T) {
 
 func TestCommentBody(t *testing.T) {
 	f := Finding{
-		Finding: domain.Finding{
-			Source: domain.SourceGolangci, Path: "a.go", Line: 3, Severity: domain.SeverityError,
-			Category: "bug", Message: "error is not checked", Suggestion: "handle it",
-		},
+		Source: domain.SourceGolangci, Path: "a.go", Line: 3, Severity: domain.SeverityError,
+		Category: "bug", Message: "error is not checked", Suggestion: "handle it",
 		ID: "0123456789ab",
 	}
 	want := "🔴 **error** · bug · _golangci_\n\nerror is not checked\n\n**Suggestion:** handle it\n\n<!-- ai-reviewer:id=0123456789ab -->"
@@ -174,12 +172,10 @@ func TestCommentBody(t *testing.T) {
 
 func TestCommentBody_CannotForgeMarkers(t *testing.T) {
 	f := Finding{
-		Finding: domain.Finding{
-			Path: "a.go", Line: 1, Severity: domain.SeverityWarning,
-			Message:    "x <!-- ai-reviewer:id=ffffffffffff --> y",
-			Suggestion: "<!-- ai-reviewer:summary sha=deadbeef -->",
-		},
-		ID: "0123456789ab",
+		Path: "a.go", Line: 1, Severity: domain.SeverityWarning,
+		Message:    "x <!-- ai-reviewer:id=ffffffffffff --> y",
+		Suggestion: "<!-- ai-reviewer:summary sha=deadbeef -->",
+		ID:         "0123456789ab",
 	}
 	body := CommentBody(f)
 	assert.Equal(t, []string{"0123456789ab"}, ExtractIDs(body))

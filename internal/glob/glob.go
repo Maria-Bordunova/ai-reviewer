@@ -21,7 +21,7 @@ func Validate(pattern string) error {
 	if p == "" {
 		return errors.New("empty pattern")
 	}
-	for _, seg := range strings.Split(p, "/") {
+	for seg := range strings.SplitSeq(p, "/") {
 		if seg == "**" {
 			continue
 		}
