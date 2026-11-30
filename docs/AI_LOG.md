@@ -23,3 +23,17 @@
 - **Исправлено после проверки:** избыточная ветка `errors.Is` в `main` (обе ветки возвращали 1); `xargs -r` в `rename-owner`.
 - **Версии actions** сверены через `git ls-remote`: checkout v7.0.1, setup-go v7.1.0, golangci-lint-action v9.3.0.
 - **После ревью пользователя:** OWNER-заглушка заменена реальным репозиторием `Maria-Bordunova/ai-reviewer` (найден через SSH-алиас `github.com-ai-reviewer`), цель `rename-owner` удалена как ненужная. Выбор модели по умолчанию отложен до этапа 5. Переход на `go.yaml.in/yaml/v3` одобрен. Установка Docker daemon, gh, act и gitleaks перенесена на время после этапа 6.
+
+## Этап 2: diff и отбор находок · 2026-11-30
+
+- **Поручено:** `internal/diff` (множество добавленных строк, нумерованное представление для промпта); `internal/report` (exclude с `**`, лимиты, отбор находок, дедупликация по маркеру, summary с маркером sha); табличные тесты на фикстурах.
+- **Сделано:**
+  - ветка `feat/stage-2-diff-report` (новое правило: ветка на этап);
+  - `internal/domain`: типы перенесены из `review`, чтобы не было цикла `review ↔ report`;
+  - `internal/glob`: `Match`/`MatchAny`/`Validate` с `**`; config валидирует exclude через него;
+  - `internal/diff`: `Parse` поверх go-gitdiff v0.9.0 (API сверен через `go doc` и исходники в module cache: `Line.Line` содержит `\n`, `OpContext/OpDelete/OpAdd`), `IsAdded`, `AddedLines`, `Numbered`;
+  - `internal/report`: `SelectFiles`, `SelectFindings`, `FindingID`, маркеры, `CommentBody`/`InlineComments`, `SummaryBody`, `SummarySHA`;
+  - фикстуры `testdata/diff/*.patch` (добавление, удаление, модификация, несколько hunk'ов, переименование, без `\n` в конце, `\ No newline`, бинарный, мусор) и golden-файл `testdata/report/summary_full.golden.md` (`go test ./internal/report -update`).
+- **Ключевые решения:** DECISIONS-LOG №12–20.
+- **Проверено:** `go build`, `go test -race ./...` (diff 98.3 %, report 100 %, glob 100 %, config 98.8 %, domain 100 %), `golangci-lint run` дал 0 issues.
+- **Исправлено после проверки:** фикстура `no_trailing_newline.patch` была сгенерирована неверно (`printf` повторно применил формат и склеил строки), пересоздана.

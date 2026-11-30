@@ -1,0 +1,14 @@
+@@ -2,6 +2,7 @@ import (
+ 	"fmt"
+ )
+ 
+-func A() {}
++func A() { fmt.Println() }
++func A2() {}
+ 
+ func B() {}
+@@ -20,3 +21,4 @@ func C() {
+ 	x := 1
++	y := 2
+ 	return
+ }

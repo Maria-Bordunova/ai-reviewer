@@ -1,0 +1,5 @@
+@@ -5,3 +5,3 @@ package pkg
+ // renamed file
+-var Name = "old"
++var Name = "new"
+ 

@@ -9,7 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/Maria-Bordunova/ai-reviewer/internal/review"
+	"github.com/Maria-Bordunova/ai-reviewer/internal/domain"
+	"github.com/Maria-Bordunova/ai-reviewer/internal/glob"
 )
 
 // env is a fake getenv backed by a map.
@@ -20,7 +21,7 @@ func (e env) get(k string) string { return e[k] }
 // writeConfig writes a config file into a temp dir and returns env pointing to it.
 func writeConfig(t *testing.T, content string, extra env) env {
 	t.Helper()
-	p := filepath.Join(t.TempDir(), "ai-review.yml")
+	p := filepath.Join(t.TempDir(), "ai-domain.yml")
 	require.NoError(t, os.WriteFile(p, []byte(content), 0o600))
 	e := env{"INPUT_CONFIG-PATH": p}
 	for k, v := range extra {
@@ -37,7 +38,7 @@ func TestResolve_DefaultsWhenFileMissing(t *testing.T) {
 	want.Model = DefaultAnthropicModel
 	assert.Equal(t, want, cfg)
 	assert.Equal(t, ProviderAnthropic, cfg.Provider)
-	assert.Equal(t, review.SeverityWarning, cfg.MinSeverity)
+	assert.Equal(t, domain.SeverityWarning, cfg.MinSeverity)
 	assert.Equal(t, 3, cfg.LLMConcurrency)
 	assert.True(t, cfg.Linters.Golangci)
 }
@@ -80,7 +81,7 @@ reviewers: [alice, bob]
 		Model:          "qwen-max",
 		BaseURL:        "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
 		Language:       "en",
-		MinSeverity:    review.SeverityError,
+		MinSeverity:    domain.SeverityError,
 		MaxComments:    5,
 		MaxFiles:       10,
 		MaxPatchBytes:  1000,
@@ -158,7 +159,7 @@ func TestResolve_InputsOverrideFile(t *testing.T) {
 			inputs: env{},
 			check: func(t *testing.T, c Config) {
 				assert.Equal(t, "claude-x", c.Model)
-				assert.Equal(t, review.SeverityInfo, c.MinSeverity)
+				assert.Equal(t, domain.SeverityInfo, c.MinSeverity)
 				assert.Equal(t, []string{"carol"}, c.Reviewers)
 			},
 		},
@@ -175,7 +176,7 @@ func TestResolve_InputsOverrideFile(t *testing.T) {
 				assert.Equal(t, ProviderOpenAICompatible, c.Provider)
 				assert.Equal(t, "qwen-plus", c.Model)
 				assert.Equal(t, "https://openrouter.ai/api/v1", c.BaseURL)
-				assert.Equal(t, review.SeverityError, c.MinSeverity)
+				assert.Equal(t, domain.SeverityError, c.MinSeverity)
 				assert.Equal(t, []string{"alice", "bob", "my-org/team"}, c.Reviewers)
 			},
 		},
@@ -192,7 +193,7 @@ func TestResolve_InputsOverrideFile(t *testing.T) {
 			inputs: env{"INPUT_MODEL": "  ", "INPUT_MIN-SEVERITY": ""},
 			check: func(t *testing.T, c Config) {
 				assert.Equal(t, "claude-x", c.Model)
-				assert.Equal(t, review.SeverityInfo, c.MinSeverity)
+				assert.Equal(t, domain.SeverityInfo, c.MinSeverity)
 			},
 		},
 	}
@@ -229,6 +230,6 @@ func TestExcludePatterns(t *testing.T) {
 	got := c.ExcludePatterns()
 	assert.Equal(t, append(append([]string{}, BuiltinExclude...), "docs/**"), got)
 	for _, g := range got {
-		assert.NoError(t, ValidateGlob(g))
+		assert.NoError(t, glob.Validate(g))
 	}
 }
