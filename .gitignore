@@ -13,3 +13,4 @@ coverage.html
 .env
 .env.*
 *.local.json
+/ai-reviewer
