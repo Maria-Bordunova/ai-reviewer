@@ -255,6 +255,25 @@ func Resolve(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	return finish(cfg, getenv)
+}
+
+// ResolveData is Resolve with the config file content supplied by the caller
+// (for the Action: the file at the PR base commit, fetched through the API, so a
+// pull request cannot change the configuration it is reviewed with). nil data
+// means "no file". source names the file in error messages.
+func ResolveData(data []byte, source string, getenv func(string) string) (Config, error) {
+	cfg := Default()
+	if data != nil {
+		var err error
+		if cfg, err = Parse(data); err != nil {
+			return Config{}, fmt.Errorf("%s: %w", source, err)
+		}
+	}
+	return finish(cfg, getenv)
+}
+
+func finish(cfg Config, getenv func(string) string) (Config, error) {
 	if err := cfg.ApplyInputs(getenv); err != nil {
 		return Config{}, err
 	}
