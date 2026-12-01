@@ -117,3 +117,33 @@
 - **Ключевые решения:** DECISIONS-LOG №59–69.
 - **Проверено:** `go test -race ./...` (internal/... 97 %: review 98 %, vcs/github 94 %, report 100 %; cmd 88 %), `go test -tags integration`, `golangci-lint run` дал 0 issues.
 - **Исправлено после проверки:** misspell (`cancelled`), gofmt, gosec G101 на фейковом токене в тесте, лишнее утверждение в тесте.
+
+## Этап 7: упаковка и поставка · 2026-12-01
+
+- **Поручено:**
+  - `Dockerfile` (multi-stage, статика, golangci-lint и git, не root);
+  - `action.yml` (docker, образ GHCR `:v1`, 8 inputs);
+  - `release.yml` (тесты → lint → образ → GHCR → `v1`);
+  - `examples/workflow.yml`, `examples/ai-review.yml`;
+  - `self-review.yml` (`uses: ./`).
+- **Сделано:**
+  - ветка `feat/stage-7-packaging` отведена от `feat/stage-6-orchestration`: PR этапа 6 ещё не создан и не вмержен (в `main` вмержен PR #6, это этап 5);
+  - версии `docker/*-action` и digest базовых образов сверены с GitHub API и Docker Hub;
+  - путь бинаря в образе golangci-lint сверен с `build/buildx-alpine.Dockerfile` тега v2.15.0;
+  - проверка назначения PR (метка или `reviewers`) в `cmd`;
+  - `main.version`;
+  - job `docker` в CI;
+  - `.github/ai-review.yml` для самого репозитория.
+  - Тесты:
+    - `TestEventAssigned`, `TestRunAction_NotAssigned`;
+    - `TestActionMetadata`: inputs, отсутствие default, образ;
+    - `TestWorkflowsAreValidYAML`: все workflow парсятся, пример соответствует TASK-001;
+    - `TestExampleConfig`: пример конфига валиден и совпадает с дефолтами.
+- **Ключевые решения:** DECISIONS-LOG №70–80.
+- **Проверено:** `go build ./...`, `go test -race ./...`, `golangci-lint run` дал 0 issues.
+- **Не проверено локально:**
+  - `docker build`: нет Docker daemon, сборку проверит job `docker` в CI;
+  - `act`, `gitleaks`: не установлены;
+  - actionlint: запуск через `go run` отклонён;
+  - Прогон Action на тестовом PR — после мержа и релиза `v1.0.0`.
+- **Исправлено после проверки:** в примере конфига стоял `model: ""`, а модель по умолчанию подставляется только при полном разборе. Тест `TestExampleConfig` это поймал: `model` в примере закомментирован, тест идёт через `ResolveData`.

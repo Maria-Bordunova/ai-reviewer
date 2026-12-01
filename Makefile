@@ -7,7 +7,7 @@ VERSION ?= dev
 .PHONY: build test cover lint docker tidy smoke-llm smoke-local
 
 build:
-	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/ai-reviewer ./cmd/ai-reviewer
+	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$(VERSION)" -o bin/ai-reviewer ./cmd/ai-reviewer
 
 test:
 	go test -race -coverprofile=coverage.out ./...
@@ -19,7 +19,7 @@ lint:
 	golangci-lint run
 
 docker:
-	docker build -t $(IMAGE):$(VERSION) .
+	docker build --build-arg VERSION=$(VERSION) -t $(IMAGE):$(VERSION) .
 
 tidy:
 	go mod tidy

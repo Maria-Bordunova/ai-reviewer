@@ -53,6 +53,32 @@
 
 **Конфиг читается из базового коммита PR** (`GET /repos/{o}/{r}/contents/{config-path}?ref=<base.sha>`), а не из checkout: PR не может поменять правила, лимиты или провайдера, с которыми его ревьюят. Нет файла — дефолты; API недоступно — дефолты + inputs и предупреждение; невалидный файл — ошибка конфигурации (exit 1). Локальный запуск (`-event`/`-diff`) читает файл с диска.
 
+## Триггер и упаковка (этап 7)
+
+**Назначенный PR** (ADR-0001 §4.2) проверяется дважды:
+- в `if:` workflow, чтобы не тратить минуты раннера;
+- в бинаре после загрузки конфига. На PR стоит метка `ai-review` (без учёта регистра), **или** ревью запрошено у логина либо команды из `reviewers`. Проверяются `requested_reviewer`/`requested_team` события и `pull_request.requested_reviewers`/`requested_teams`. Команда сравнивается по slug, а `@org/team`, `org/team` и `team` считаются одним и тем же. Не назначен: exit 0 без публикации, причина пишется в step summary.
+
+**`action.yml`:** `runs.using: docker`, `image: docker://ghcr.io/maria-bordunova/ai-pr-reviewer:v1`. Все inputs необязательны. Значение по умолчанию есть только у `github-token` (`${{ github.token }}`): input с default всегда перекрывал бы `.github/ai-review.yml`. Тест `TestActionMetadata` следит за этим.
+
+**Образ:**
+
+| | |
+|---|---|
+| База | `golang:1.27.4-alpine` (закреплена по digest) |
+| Содержимое | `git`, `golangci-lint` v2.15.0 (из `golangci/golangci-lint:v2.15.0-alpine`), статический `ai-reviewer` в `/usr/local/bin` |
+| Пользователь | UID 1001 |
+| Кэши | `GOPATH`/`GOCACHE`/`GOLANGCI_LINT_CACHE` в `/tmp` |
+| Сборка Go | `CGO_ENABLED=0`, `GOTOOLCHAIN=auto` |
+| Git | `safe.directory '*'` |
+| Платформы | `linux/amd64`, `linux/arm64` |
+| Версия | `-X main.version=<tag>`, логируется при старте |
+
+**Теги:**
+- `vX.Y.Z` на каждый релиз;
+- `vX` (образ и git-тег) только на стабильный релиз;
+- pre-release (`-rc.1` и т. п.) `vX` не двигает.
+
 ## Конвейер `review.Run` (этап 6)
 
 1. PR и файлы; если head PR уже не совпадает с `head.sha` события, прогон пропускается (новый push ревьюит свой прогон).
@@ -141,6 +167,6 @@ golangci-lint run --output.json.path=stdout --show-stats=false --issues-exit-cod
 
 | Код | Когда |
 |---|---|
-| 0 | успешный прогон, пропуск (уже проверено, head ушёл вперёд) **или** ошибка внешних сервисов (fail-open), в т. ч. отмена по сигналу |
+| 0 | успешный прогон, пропуск (PR не назначен, уже проверено, head ушёл вперёд) **или** ошибка внешних сервисов (fail-open), в т. ч. отмена по сигналу |
 | 1 | ошибка конфигурации: невалидный YAML/значения/inputs, нет `GITHUB_TOKEN`/`GITHUB_EVENT_PATH`/`GITHUB_REPOSITORY`, событие без `pull_request` |
 | 2 | только локальный запуск (`-event`/`-diff`): не удалось прочитать вход или все батчи LLM упали |

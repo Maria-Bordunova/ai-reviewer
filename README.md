@@ -49,6 +49,33 @@ configuration error; 2 if the input cannot be read or every LLM batch failed.
 A minimal connectivity check (one tiny request): `make smoke-llm`
 (`AI_REVIEW_PROVIDER`, `AI_REVIEW_MODEL`, `AI_REVIEW_BASE_URL` optional).
 
+## Docker image
+
+`Dockerfile` builds a static `ai-reviewer` binary in a `golang:alpine` stage. The
+runtime image contains:
+- that binary;
+- `golangci-lint` (copied from the official `golangci/golangci-lint:v2.15.0-alpine`);
+- `git`.
+
+**Why `golang:alpine` and not distroless or scratch.** golangci-lint type-checks your
+code at run time through `go list`, so it needs the Go toolchain. `--new-from-rev`
+needs `git`. Distroless has neither, and adding them by hand is fragile. Alpine is
+the smallest official image that ships Go.
+
+Both base images are pinned by tag and digest. The container runs as UID 1001,
+the runner user on GitHub-hosted runners, so it is not root and can still write to
+the mounted workspace. It has no C compiler (`CGO_ENABLED=0`): packages that build
+only with cgo are reported by the linter as warnings. The review is not blocked.
+
+```sh
+make docker            # ghcr.io/maria-bordunova/ai-pr-reviewer:dev
+```
+
+Releases: pushing a tag `v1.2.3` runs `.github/workflows/release.yml`:
+1. tests and lint;
+2. a multi-arch image pushed to GHCR as `v1.2.3` and `v1`;
+3. the git tag `v1` moved to the release.
+
 ## Development
 
 ```sh

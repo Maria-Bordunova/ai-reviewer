@@ -120,7 +120,8 @@ func actionEnvFor(t *testing.T, gh *fakeGitHub, event string) env {
 	}
 }
 
-const prEventJSON = `{"pull_request":{"number":1,"base":{"sha":"` + baseSHA + `"},"head":{"sha":"` + headSHA + `"}}}`
+const prEventJSON = `{"action":"labeled","pull_request":{"number":1,"labels":[{"name":"ai-review"}],` +
+	`"base":{"sha":"` + baseSHA + `"},"head":{"sha":"` + headSHA + `"}}}`
 
 func TestRunAction_EndToEnd(t *testing.T) {
 	gh := newFakeGitHub(t, "linters:\n  golangci: false\nmax_comments: 5\nrules: Wrap errors with %w.\n")
@@ -230,6 +231,53 @@ func TestRunAction_ConfigErrors(t *testing.T) {
 		assert.Contains(t, errOut.String(), "at base 0000000")
 		assert.Empty(t, bad.summaries)
 	})
+}
+
+func TestRunAction_NotAssigned(t *testing.T) {
+	gh := newFakeGitHub(t, "")
+	e := actionEnvFor(t, gh, `{"action":"synchronize","pull_request":{"number":1,"labels":[{"name":"bug"}],`+
+		`"base":{"sha":"`+baseSHA+`"},"head":{"sha":"`+headSHA+`"}}}`)
+	var out, errOut bytes.Buffer
+	require.Equal(t, exitOK, run(nil, e.get, &out, &errOut), errOut.String())
+	assert.Empty(t, gh.reviews)
+	assert.Empty(t, gh.summaries)
+	step, err := os.ReadFile(e["GITHUB_STEP_SUMMARY"])
+	require.NoError(t, err)
+	assert.Contains(t, string(step), "not assigned to the AI reviewer")
+}
+
+func TestEventAssigned(t *testing.T) {
+	ev := func(js string) prEvent {
+		var e prEvent
+		require.NoError(t, json.Unmarshal([]byte(js), &e))
+		return e
+	}
+	tests := []struct {
+		name      string
+		event     string
+		reviewers []string
+		want      bool
+	}{
+		{"label", `{"pull_request":{"labels":[{"name":"AI-Review"}]}}`, nil, true},
+		{"other label", `{"pull_request":{"labels":[{"name":"bug"}]}}`, []string{"bug"}, false},
+		{"requested login", `{"action":"review_requested","requested_reviewer":{"login":"Review-Bot"}}`,
+			[]string{"review-bot"}, true},
+		{"still requested on push", `{"action":"synchronize","pull_request":{"requested_reviewers":[{"login":"alice"},{"login":"review-bot"}]}}`,
+			[]string{"@review-bot"}, true},
+		{"requested team", `{"action":"review_requested","requested_team":{"slug":"go-reviewers"}}`,
+			[]string{"@acme/go-reviewers"}, true},
+		{"team on push", `{"pull_request":{"requested_teams":[{"slug":"go-reviewers"}]}}`, []string{"go-reviewers"}, true},
+		{"someone else", `{"action":"review_requested","requested_reviewer":{"login":"alice"}}`,
+			[]string{"review-bot"}, false},
+		{"no reviewers configured", `{"action":"review_requested","requested_reviewer":{"login":"alice"}}`, nil, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, why := ev(tt.event).assigned(tt.reviewers)
+			assert.Equal(t, tt.want, got)
+			assert.Equal(t, tt.want, why != "")
+		})
+	}
 }
 
 func TestFirstEnv(t *testing.T) {
