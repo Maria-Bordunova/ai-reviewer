@@ -1,0 +1,18 @@
+# Review settings for this repository (self-review.yml). Read from the PR base
+# commit; see examples/ai-review.yml for every key.
+language: ru
+min_severity: warning
+max_comments: 15
+
+exclude:
+  - "docs/**"
+  - "testdata/**"
+
+rules: |
+  - Hexagonal layout: internal/review holds the ports and the pipeline and imports
+    no adapters; adapters (vcs, lint, llm) do not import each other.
+  - context.Context is the first parameter; no global state (only main may call slog.SetDefault).
+  - Errors are wrapped with %w and context; external failures are fail-open warnings,
+    only configuration errors end the run with exit code 1.
+  - Secrets (tokens, API keys) never reach logs, error texts or test fixtures.
+  - Logging via log/slog with structured attributes.
