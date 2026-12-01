@@ -110,3 +110,16 @@ func TestNumbered_AlignsWidth(t *testing.T) {
 	assert.Contains(t, out, "22 + | \ty := 2\n")
 	assert.Contains(t, out, "@@ -20,3 +21,4 @@ func C() {\n")
 }
+
+func TestIntersectAdded(t *testing.T) {
+	inc, err := Parse("a.go", "@@ -1,2 +1,5 @@\n one\n+two\n+three\n four\n+five\n")
+	require.NoError(t, err)
+	full, err := Parse("a.go", "@@ -0,0 +1,2 @@\n+one\n+two\n")
+	require.NoError(t, err)
+
+	got := inc.IntersectAdded(full)
+	assert.Equal(t, []int{2}, got.AddedLines())
+	assert.Equal(t, inc.Hunks, got.Hunks)
+	assert.Equal(t, []int{2, 3, 5}, inc.AddedLines(), "receiver is not modified")
+	assert.Empty(t, inc.IntersectAdded(nil).AddedLines())
+}

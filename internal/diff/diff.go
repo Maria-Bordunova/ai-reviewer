@@ -112,6 +112,24 @@ func (f *File) IsAdded(line int) bool {
 	return ok
 }
 
+// IntersectAdded returns a copy of f whose added lines are only those also added
+// in other (nil other: none). Hunks are kept as is. It is used for incremental
+// reviews: a line may be commented on only if it is new since the previously
+// reviewed commit and also part of the pull request diff (GitHub rejects
+// comments outside the PR diff).
+func (f *File) IntersectAdded(other *File) *File {
+	out := &File{Path: f.Path, Binary: f.Binary, Hunks: f.Hunks, added: map[int]struct{}{}}
+	if other == nil {
+		return out
+	}
+	for n := range f.added {
+		if other.IsAdded(n) {
+			out.added[n] = struct{}{}
+		}
+	}
+	return out
+}
+
 // AddedLines returns added/modified line numbers of the new version in ascending order.
 func (f *File) AddedLines() []int {
 	out := make([]int, 0, len(f.added))
