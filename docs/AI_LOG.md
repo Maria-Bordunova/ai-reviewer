@@ -84,3 +84,18 @@
   - юнит-тесты на `httptest`-фейке Gemini API; живой smoke-тест под тегом `integration` и цель `make smoke-googleai`.
 - **Ключевые решения:** DECISIONS-LOG №40–45.
 - **Проверено:** `go test -race ./...` (llm/genkit 89,5 %), `go test -tags integration` (живой тест пропущен без ключа), `golangci-lint run` дал 0 issues. Живой вызов с реальным ключом не выполнялся: ключа в окружении агента нет.
+
+## Этап 5: LLM через Genkit · 2026-12-01
+
+- **Поручено:** `internal/llm/genkit` с одним плагином по `provider`, структурированный вывод с одним ретраем, батчинг по `max_batch_chars`, параллелизм `llm_concurrency`, таймаут на запрос; `internal/llm/prompt` с шаблонами через `embed`, разделителями для данных PR, отдельными блоками правил и находок линтера, `PromptVersion`; тесты на фейковой модели, тест на prompt injection, ручной smoke-тест с реальным ключом.
+- **Сделано:**
+  - ветка `feat/stage-5-llm` от `main` после мержа PR #5;
+  - API плагинов `anthropic`, `compat_oai`, `ollama`, `googlegenai` и `genkit.DefineModelAction` сверено по исходникам Genkit v1.14.0; через skill claude-api уточнены актуальные модели Claude и то, что sampling-параметры для них запрещены;
+  - модель по умолчанию выбрана владельцем: `googleai` / `gemini-3.7-flash`; для `anthropic` — `claude-opus-5-5` вместо снятой `claude-sonnet-4-5`;
+  - `prompt`: шаблоны, nonce-разделители, `PromptVersion = "v1"`;
+  - `genkit`: все четыре провайдера, `Reviewer` (батчи, `errgroup`, ретрай, валидация, учёт токенов, предупреждения);
+  - тесты: фейковая модель Genkit (`DefineModelAction`) для логики ревьюера, `httptest`-фейки API для формы запросов каждого провайдера, тесты промпта на prompt injection;
+  - локальный запуск `ai-reviewer -event … -diff …`, `diff.SplitPatch`, `testdata/smoke`, цели `make smoke-llm` и `make smoke-local`, README с разделом про smoke-тест.
+- **Ключевые решения:** DECISIONS-LOG №46–58.
+- **Проверено:** `go test -race ./...` (internal/... 96 %: llm/genkit 93 %, llm/prompt 94 %), `go test -tags integration` (живые тесты пропущены без ключа), `golangci-lint run` дал 0 issues. Smoke с реальным ключом агент не выполнял: ключа в окружении нет.
+- **Исправлено после проверки:** Genkit сам отклоняет ответы, не прошедшие схему (enum, лишние поля), — тесты переписаны: такие ответы проверяются как повод для ретрая; gofmt.
