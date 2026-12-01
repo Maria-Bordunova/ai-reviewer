@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/Maria-Bordunova/ai-reviewer/internal/domain"
+	"github.com/Maria-Bordunova/ai-reviewer/internal/review"
 )
 
 const testToken = "test-token-not-a-secret"
@@ -246,7 +247,77 @@ func TestCreateReview_Error(t *testing.T) {
 	})
 	err := f.client(t).CreateReview(context.Background(), pr, "b", []domain.InlineComment{{Path: "a.go", Line: 1, Body: "x"}})
 	require.ErrorContains(t, err, "create review on #7 (1 comments)")
+	require.ErrorIs(t, err, review.ErrReviewRejected)
 	assert.Len(t, f.requests(), 1, "422 must not be retried")
+
+	f2 := newFakeAPI(t)
+	f2.mux.HandleFunc("POST /repos/o/r/pulls/7/reviews", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"message": "Resource not accessible by integration"})
+	})
+	err = f2.client(t).CreateReview(context.Background(), pr, "b", nil)
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, review.ErrReviewRejected, "only 422 means an invalid review")
+}
+
+func TestCompareCommits(t *testing.T) {
+	f := newFakeAPI(t)
+	f.mux.HandleFunc("GET /repos/o/r/compare/prev123...head456", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"status": "ahead",
+			"files": []map[string]any{
+				{"filename": "a.go", "status": "modified", "patch": "@@ -1 +1 @@\n-x\n+y", "additions": 1, "deletions": 1},
+				{"filename": "new.go", "previous_filename": "old.go", "status": "renamed"},
+			},
+		})
+	})
+	f.mux.HandleFunc("GET /repos/o/r/compare/gone...head456", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusNotFound, map[string]any{"message": "No common ancestor"})
+	})
+	c := f.client(t)
+
+	got, err := c.CompareCommits(context.Background(), pr, "prev123", "head456")
+	require.NoError(t, err)
+	assert.Equal(t, domain.Comparison{Status: domain.CompareAhead, Files: []domain.ChangedFile{
+		{Path: "a.go", Status: domain.FileModified, Patch: "@@ -1 +1 @@\n-x\n+y", Additions: 1, Deletions: 1},
+		{Path: "new.go", PreviousPath: "old.go", Status: domain.FileRenamed},
+	}}, got)
+
+	_, err = c.CompareCommits(context.Background(), pr, "gone", "head456")
+	require.ErrorContains(t, err, "compare gone...head456")
+}
+
+func TestGetFile(t *testing.T) {
+	f := newFakeAPI(t)
+	f.mux.HandleFunc("GET /repos/o/r/contents/.github/ai-review.yml", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("ref") {
+		case "base1":
+			writeJSON(w, http.StatusOK, map[string]any{
+				"type": "file", "encoding": "base64", "content": "bWF4X2NvbW1lbnRzOiA1Cg==", // "max_comments: 5\n"
+			})
+		case "dir":
+			writeJSON(w, http.StatusOK, []map[string]any{{"type": "file", "name": "x"}})
+		case "boom":
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"message": "boom"})
+		default:
+			writeJSON(w, http.StatusNotFound, map[string]any{"message": "Not Found"})
+		}
+	})
+	c := f.client(t, func(o *Options) { o.MaxRetries = -1 })
+	ctx := context.Background()
+
+	b, err := c.GetFile(ctx, "o", "r", ".github/ai-review.yml", "base1")
+	require.NoError(t, err)
+	assert.Equal(t, "max_comments: 5\n", string(b))
+
+	_, err = c.GetFile(ctx, "o", "r", ".github/ai-review.yml", "other")
+	require.ErrorIs(t, err, ErrNotFound)
+
+	_, err = c.GetFile(ctx, "o", "r", ".github/ai-review.yml", "dir")
+	require.ErrorContains(t, err, "is a directory")
+
+	_, err = c.GetFile(ctx, "o", "r", ".github/ai-review.yml", "boom")
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, ErrNotFound)
 }
 
 func TestUpsertSummary(t *testing.T) {

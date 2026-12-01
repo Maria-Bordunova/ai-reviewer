@@ -124,14 +124,7 @@ func (c *Client) GetPullRequest(ctx context.Context, owner, repo string, n int) 
 		if err != nil {
 			return domain.PullRequest{}, fmt.Errorf("github: list files of %s/%s#%d: %w", owner, repo, n, err)
 		}
-		out.Files = append(out.Files, domain.ChangedFile{
-			Path:         f.GetFilename(),
-			PreviousPath: f.GetPreviousFilename(),
-			Status:       domain.FileStatus(f.GetStatus()),
-			Patch:        f.GetPatch(),
-			Additions:    f.GetAdditions(),
-			Deletions:    f.GetDeletions(),
-		})
+		out.Files = append(out.Files, changedFile(f))
 	}
 	return out, nil
 }
@@ -194,9 +187,75 @@ func (c *Client) CreateReview(ctx context.Context, pr domain.PullRequest, body s
 		req.CommitID = new(pr.HeadSHA)
 	}
 	if _, _, err := c.gh.PullRequests.CreateReview(ctx, pr.Owner, pr.Repo, pr.Number, req); err != nil {
+		if statusCode(err) == http.StatusUnprocessableEntity {
+			err = fmt.Errorf("%w: %w", review.ErrReviewRejected, err)
+		}
 		return fmt.Errorf("github: create review on #%d (%d comments): %w", pr.Number, len(comments), err)
 	}
 	return nil
+}
+
+// CompareCommits lists the files changed between base and head. GitHub includes
+// at most 300 files in a comparison; a longer list is cut by the API.
+func (c *Client) CompareCommits(ctx context.Context, pr domain.PullRequest, base, head string) (domain.Comparison, error) {
+	cmp, _, err := c.gh.Repositories.CompareCommits(ctx, pr.Owner, pr.Repo, base, head, nil)
+	if err != nil {
+		return domain.Comparison{}, fmt.Errorf("github: compare %s...%s: %w", shortSHA(base), shortSHA(head), err)
+	}
+	out := domain.Comparison{Status: cmp.GetStatus()}
+	for _, f := range cmp.Files {
+		out.Files = append(out.Files, changedFile(f))
+	}
+	return out, nil
+}
+
+// ErrNotFound is returned by GetFile when the file or ref does not exist.
+var ErrNotFound = errors.New("github: not found")
+
+// GetFile returns the content of a file at ref (a SHA, branch or tag).
+// It is used to read the configuration from the base branch, so that a pull
+// request cannot change the rules it is reviewed with.
+func (c *Client) GetFile(ctx context.Context, owner, repo, path, ref string) ([]byte, error) {
+	fc, _, _, err := c.gh.Repositories.GetContents(ctx, owner, repo, path, &gh.RepositoryContentGetOptions{Ref: ref})
+	if statusCode(err) == http.StatusNotFound {
+		return nil, fmt.Errorf("%w: %s at %s", ErrNotFound, path, shortSHA(ref))
+	}
+	if err != nil {
+		return nil, fmt.Errorf("github: get %s at %s: %w", path, shortSHA(ref), err)
+	}
+	if fc == nil {
+		return nil, fmt.Errorf("github: %s at %s is a directory", path, shortSHA(ref))
+	}
+	text, err := fc.GetContent()
+	if err != nil {
+		return nil, fmt.Errorf("github: decode %s: %w", path, err)
+	}
+	return []byte(text), nil
+}
+
+func statusCode(err error) int {
+	if er, ok := errors.AsType[*gh.ErrorResponse](err); ok && er.Response != nil {
+		return er.Response.StatusCode
+	}
+	return 0
+}
+
+func shortSHA(s string) string {
+	if len(s) > 7 {
+		return s[:7]
+	}
+	return s
+}
+
+func changedFile(f *gh.CommitFile) domain.ChangedFile {
+	return domain.ChangedFile{
+		Path:         f.GetFilename(),
+		PreviousPath: f.GetPreviousFilename(),
+		Status:       domain.FileStatus(f.GetStatus()),
+		Patch:        f.GetPatch(),
+		Additions:    f.GetAdditions(),
+		Deletions:    f.GetDeletions(),
+	}
 }
 
 // UpsertSummary edits the bot's summary comment (found by the summary marker at the

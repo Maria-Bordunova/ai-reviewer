@@ -158,3 +158,17 @@ type Tool struct {
 	Name        string
 	Description string
 }
+
+// Comparison statuses of two commits (GitHub compare API).
+const (
+	CompareAhead     = "ahead"     // head contains base: a linear continuation
+	CompareIdentical = "identical" // nothing changed
+	CompareBehind    = "behind"
+	CompareDiverged  = "diverged" // e.g. after a force push or rebase
+)
+
+// Comparison is the diff between two commits of the repository.
+type Comparison struct {
+	Status string // Compare* constants
+	Files  []ChangedFile
+}
