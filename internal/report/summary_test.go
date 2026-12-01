@@ -89,3 +89,24 @@ func TestSummaryBody_NoForgedMarkers(t *testing.T) {
 	assert.Empty(t, ExtractIDs(body))
 	assert.Equal(t, 1, strings.Count(body, "<!-- ai-reviewer:summary"))
 }
+
+func TestSummaryBody_Unposted(t *testing.T) {
+	body := SummaryBody(SummaryInput{HeadSHA: "abc1234", Unposted: []Finding{
+		{Finding: domain.Finding{Path: "a.go", Line: 3, Severity: domain.SeverityError, Message: "nil deref"}, ID: "0123456789ab"},
+	}})
+	assert.Contains(t, body, "### Could not be posted inline\n\n- 🔴 `a.go:3` nil deref\n")
+	assert.Empty(t, ExtractIDs(body), "unposted findings are not marked as posted")
+}
+
+func TestSummaryBody_IncompleteKeepsPreviousSHA(t *testing.T) {
+	body := SummaryBody(SummaryInput{HeadSHA: "bbbbbbb", PrevSHA: "aaaaaaa", Incomplete: true, Warnings: []string{"LLM failed"}})
+	sha, ok := SummarySHA(body)
+	require.True(t, ok)
+	assert.Equal(t, "aaaaaaa", sha)
+	assert.Contains(t, body, "reviewed again on the next run")
+
+	body = SummaryBody(SummaryInput{HeadSHA: "bbbbbbb", Incomplete: true})
+	assert.True(t, IsSummary(body))
+	_, ok = SummarySHA(body)
+	assert.False(t, ok, "no previous review: no SHA, the next run reviews the full diff")
+}
