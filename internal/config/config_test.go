@@ -254,3 +254,25 @@ func TestExcludePatterns(t *testing.T) {
 		assert.NoError(t, glob.Validate(g))
 	}
 }
+
+func TestResolveData(t *testing.T) {
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+
+	cfg, err := ResolveData(nil, "base:.github/ai-review.yml", env(nil))
+	require.NoError(t, err)
+	assert.Equal(t, ProviderGoogleAI, cfg.Provider)
+	assert.Equal(t, DefaultGoogleAIModel, cfg.Model)
+
+	cfg, err = ResolveData([]byte("max_comments: 5\nrules: be strict\n"), "x", env(map[string]string{"INPUT_MIN-SEVERITY": "error"}))
+	require.NoError(t, err)
+	assert.Equal(t, 5, cfg.MaxComments)
+	assert.Equal(t, "be strict", cfg.Rules)
+	assert.Equal(t, domain.SeverityError, cfg.MinSeverity)
+
+	_, err = ResolveData([]byte("max_coments: 5\n"), "base:.github/ai-review.yml", env(nil))
+	require.ErrorIs(t, err, ErrInvalid)
+	assert.ErrorContains(t, err, "base:.github/ai-review.yml")
+
+	_, err = ResolveData([]byte("max_comments: 0\n"), "x", env(nil))
+	require.ErrorIs(t, err, ErrInvalid)
+}

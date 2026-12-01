@@ -9,13 +9,19 @@ import (
 
 // SummaryInput is everything the sticky summary comment shows.
 type SummaryInput struct {
-	HeadSHA       string
-	Incremental   bool   // only the delta since PrevSHA was reviewed
-	PrevSHA       string // set when Incremental
-	LLMSummary    string // free text from the model (sanitized)
-	Findings      FindingSelection
-	Files         FileSelection
-	Warnings      []string // fail-open problems: LLM/linter/API errors
+	HeadSHA     string
+	Incremental bool   // only the delta since PrevSHA was reviewed
+	PrevSHA     string // previously reviewed head, if any
+	// Incomplete means HeadSHA was not fully reviewed (the LLM layer failed): the
+	// marker keeps PrevSHA, so the next run reviews these changes again.
+	Incomplete bool
+	LLMSummary string // free text from the model (sanitized)
+	Findings   FindingSelection
+	Files      FileSelection
+	Warnings   []string // fail-open problems: LLM/linter/API errors
+	// Unposted are inline findings the platform refused to accept as review
+	// comments (fallback after a rejected review): they are listed here instead.
+	Unposted      []Finding
 	Provider      string
 	Model         string
 	PromptVersion string
@@ -28,7 +34,11 @@ const maxOutsideDiff = 20
 // summary marker (so IsSummary/SummarySHA can find it), and contains no ID markers.
 func SummaryBody(in SummaryInput) string {
 	var b strings.Builder
-	b.WriteString(SummaryMarker(in.HeadSHA) + "\n")
+	marker := in.HeadSHA
+	if in.Incomplete {
+		marker = in.PrevSHA
+	}
+	b.WriteString(SummaryMarker(marker) + "\n")
 	b.WriteString("## 🤖 AI review\n\n")
 
 	scope := "full diff"
@@ -57,16 +67,8 @@ func SummaryBody(in SummaryInput) string {
 	}
 	b.WriteString("\n")
 
-	if len(fs.OutsideDiff) > 0 {
-		b.WriteString("\n### Outside the changed lines\n\n")
-		for i, f := range fs.OutsideDiff {
-			if i == maxOutsideDiff {
-				fmt.Fprintf(&b, "- …and %d more\n", len(fs.OutsideDiff)-maxOutsideDiff)
-				break
-			}
-			fmt.Fprintf(&b, "- %s `%s:%d` %s\n", severityIcon[f.Severity], sanitize(f.Path), f.Line, oneLine(sanitize(f.Message)))
-		}
-	}
+	writeFindingList(&b, "Could not be posted inline", in.Unposted)
+	writeFindingList(&b, "Outside the changed lines", fs.OutsideDiff)
 
 	if len(in.Files.Skipped) > 0 {
 		b.WriteString("\n<details><summary>Skipped files</summary>\n\n")
@@ -81,10 +83,27 @@ func SummaryBody(in SummaryInput) string {
 		for _, w := range in.Warnings {
 			b.WriteString("> - " + oneLine(sanitize(w)) + "\n")
 		}
+		if in.Incomplete {
+			b.WriteString(">\n> These changes will be reviewed again on the next run.\n")
+		}
 	}
 
 	fmt.Fprintf(&b, "\n<sub>%s · %s · prompt %s</sub>\n", orDash(in.Provider), orDash(in.Model), orDash(in.PromptVersion))
 	return b.String()
+}
+
+func writeFindingList(b *strings.Builder, title string, fs []Finding) {
+	if len(fs) == 0 {
+		return
+	}
+	b.WriteString("\n### " + title + "\n\n")
+	for i, f := range fs {
+		if i == maxOutsideDiff {
+			fmt.Fprintf(b, "- …and %d more\n", len(fs)-maxOutsideDiff)
+			break
+		}
+		fmt.Fprintf(b, "- %s `%s:%d` %s\n", severityIcon[f.Severity], sanitize(f.Path), f.Line, oneLine(sanitize(f.Message)))
+	}
 }
 
 func short(sha string) string {

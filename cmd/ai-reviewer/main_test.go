@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -28,43 +29,19 @@ var (
 	smokeDiff  = filepath.Join("..", "..", "testdata", "smoke", "pr.diff")
 )
 
-func TestRun_ConfigOnly(t *testing.T) {
+func TestRun_Flags(t *testing.T) {
 	var out, errOut bytes.Buffer
-	assert.Equal(t, exitOK, run(nil, baseEnv(t).get, &out, &errOut))
-	assert.Contains(t, errOut.String(), `"msg":"configuration loaded"`)
-	assert.Contains(t, errOut.String(), `"provider":"googleai"`)
-
 	e := baseEnv(t)
 	e["INPUT_PROVIDER"] = "nope"
-	assert.Equal(t, exitConfigError, run(nil, e.get, &out, &errOut))
-
+	assert.Equal(t, exitConfigError, run([]string{"-event", smokeEvent, "-diff", smokeDiff}, e.get, &out, &errOut))
 	assert.Equal(t, exitConfigError, run([]string{"-event", smokeEvent}, baseEnv(t).get, &out, &errOut), "-diff missing")
 	assert.Equal(t, exitConfigError, run([]string{"-bogus"}, baseEnv(t).get, &out, &errOut))
 }
 
 // The local run end to end against a fake Ollama server.
 func TestRun_LocalSmokeWithFakeOllama(t *testing.T) {
-	var prompts []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/api/show":
-			_, _ = io.WriteString(w, `{"capabilities":["completion"]}`)
-		case "/api/chat":
-			b, _ := io.ReadAll(r.Body)
-			prompts = append(prompts, string(b))
-			answer := `{"summary":"SQL injection and a data race.","findings":[` +
-				`{"path":"cache/cache.go","line":23,"severity":"error","category":"security","message":"SQL built with Sprintf.","suggestion":"Use a placeholder."}]}`
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"model": "m", "done": true, "created_at": "2026-12-01T00:00:00Z",
-				"message":           map[string]any{"role": "assistant", "content": answer},
-				"prompt_eval_count": 500, "eval_count": 50,
-			})
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
+	srv, prompts := fakeOllama(t, `{"summary":"SQL injection and a data race.","findings":[`+
+		`{"path":"cache/cache.go","line":23,"severity":"error","category":"security","message":"SQL built with Sprintf.","suggestion":"Use a placeholder."}]}`)
 
 	e := baseEnv(t)
 	e["INPUT_PROVIDER"], e["INPUT_MODEL"], e["INPUT_BASE_URL"] = "ollama", "qwen2.5-coder", srv.URL
@@ -83,9 +60,39 @@ func TestRun_LocalSmokeWithFakeOllama(t *testing.T) {
 		Message: "SQL built with Sprintf.", Suggestion: "Use a placeholder."}, rep.Findings[0])
 	assert.Equal(t, 500, rep.InputTokens)
 
-	require.Len(t, prompts, 1)
-	assert.Contains(t, prompts[0], "Add user cache")
-	assert.Contains(t, prompts[0], "23 + |")
+	require.Len(t, *prompts, 1)
+	assert.Contains(t, (*prompts)[0], "Add user cache")
+	assert.Contains(t, (*prompts)[0], "23 + |")
+}
+
+// fakeOllama answers every chat request with answer and records the requests.
+func fakeOllama(t *testing.T, answer string) (*httptest.Server, *[]string) {
+	t.Helper()
+	var (
+		mu      sync.Mutex
+		prompts []string
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/show":
+			_, _ = io.WriteString(w, `{"capabilities":["completion"]}`)
+		case "/api/chat":
+			b, _ := io.ReadAll(r.Body)
+			mu.Lock()
+			prompts = append(prompts, string(b))
+			mu.Unlock()
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"model": "m", "done": true, "created_at": "2026-12-01T00:00:00Z",
+				"message":           map[string]any{"role": "assistant", "content": answer},
+				"prompt_eval_count": 500, "eval_count": 50,
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &prompts
 }
 
 func TestRun_LocalErrors(t *testing.T) {

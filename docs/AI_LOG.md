@@ -99,3 +99,21 @@
 - **Ключевые решения:** DECISIONS-LOG №46–58.
 - **Проверено:** `go test -race ./...` (internal/... 96 %: llm/genkit 93 %, llm/prompt 94 %), `go test -tags integration` (живые тесты пропущены без ключа), `golangci-lint run` дал 0 issues. Smoke с реальным ключом агент не выполнял: ключа в окружении нет.
 - **Исправлено после проверки:** Genkit сам отклоняет ответы, не прошедшие схему (enum, лишние поля), — тесты переписаны: такие ответы проверяются как повод для ретрая; gofmt.
+
+## Этап 6: оркестрация и точка входа · 2026-12-01
+
+- **Поручено:** `review.Run` (PR → фильтр → линтер → LLM → отбор → публикация → `$GITHUB_STEP_SUMMARY`), повторный push по `prev..head` через compare API, fail-open, `cmd/ai-reviewer` с `GITHUB_EVENT_PATH`/`GITHUB_TOKEN`/`GITHUB_REPOSITORY`/inputs и graceful shutdown; e2e-тест на фейках всех портов.
+- **Сделано:**
+  - ветка `feat/stage-6-orchestration` от `main` после мержа PR #6;
+  - API go-github (`CompareCommits`, `GetContents`, `ErrorResponse`) сверено через `go doc`;
+  - `diff.File.IntersectAdded`; `domain.Comparison`; порт `VCS.CompareCommits`, `review.ErrReviewRejected`;
+  - адаптер GitHub: `CompareCommits`, `GetFile` (конфиг из base), 422 → `ErrReviewRejected`;
+  - `report`: раздел «Could not be posted inline», флаг `Incomplete` (маркер сохраняет прежний `sha`);
+  - `review.Run` + `Result.Markdown()` для step summary;
+  - `config.ResolveData`; `cmd`: режим Action (по умолчанию) и локальный (`-event`/`-diff`).
+  - Тесты:
+    - e2e `review.Run` на фейках VCS/Linter/LLM: полный путь, повторный push, force push, строки из влитой base-ветки, сбои LLM/линтера/GitHub, 422, лимиты, отмена;
+    - e2e `main` на `httptest`-фейках GitHub API и Ollama, включая проверку, что токен и ключ не попадают в логи.
+- **Ключевые решения:** DECISIONS-LOG №59–69.
+- **Проверено:** `go test -race ./...` (internal/... 97 %: review 98 %, vcs/github 94 %, report 100 %; cmd 88 %), `go test -tags integration`, `golangci-lint run` дал 0 issues.
+- **Исправлено после проверки:** misspell (`cancelled`), gofmt, gosec G101 на фейковом токене в тесте, лишнее утверждение в тесте.

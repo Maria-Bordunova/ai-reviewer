@@ -1,7 +1,8 @@
 // Command ai-reviewer is the GitHub Action entry point.
 //
-// Until stage 6 wires the full pipeline (event → adapters → review.Run), it
-// resolves and validates the configuration and supports a local LLM smoke run:
+// In GitHub Actions it reviews the pull request of the triggering event
+// (GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, AI_REVIEW_API_KEY, INPUT_*).
+// Locally it runs the LLM layer on an event file and a diff and prints JSON:
 //
 //	ai-reviewer -event event.json -diff pr.diff
 package main
@@ -43,36 +44,47 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		return exitConfigError
 	}
 
+	// Graceful shutdown: on SIGINT/SIGTERM (job canceled, cancel-in-progress)
+	// in-flight calls are canceled and the run ends with exit code 0.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	// Every error from Resolve is a configuration error (wrapped in config.ErrInvalid):
-	// this is the only case where the Action exits non-zero (fail-open otherwise).
+	if *eventPath == "" && *diffPath == "" {
+		if err := runAction(ctx, logger, getenv); err != nil {
+			// Every error returned here is a configuration error (fail-open otherwise).
+			logger.ErrorContext(ctx, "configuration error", "error", err)
+			return exitConfigError
+		}
+		return exitOK
+	}
+
+	if *eventPath == "" || *diffPath == "" {
+		logger.ErrorContext(ctx, "local run needs both -event and -diff")
+		return exitConfigError
+	}
+	// Locally the config file is read from the working tree (the operator's own checkout).
 	cfg, err := config.Resolve(getenv)
 	if err != nil {
 		logger.ErrorContext(ctx, "configuration error", "error", err)
 		return exitConfigError
 	}
-	logger.InfoContext(ctx, "configuration loaded",
+	logConfig(ctx, logger, cfg)
+	if err := runLocal(ctx, cfg, logger, getenv, *eventPath, *diffPath, stdout); err != nil {
+		logger.ErrorContext(ctx, "local run failed", "error", err)
+		if errors.Is(err, context.Canceled) {
+			return exitOK
+		}
+		return exitLocalError
+	}
+	return exitOK
+}
+
+func logConfig(ctx context.Context, log *slog.Logger, cfg config.Config) {
+	log.InfoContext(ctx, "configuration loaded",
 		"provider", cfg.Provider,
 		"model", cfg.Model,
 		"min_severity", cfg.MinSeverity.String(),
 		"max_comments", cfg.MaxComments,
 		"golangci", cfg.Linters.Golangci,
 	)
-
-	if *eventPath != "" || *diffPath != "" {
-		if *eventPath == "" || *diffPath == "" {
-			logger.ErrorContext(ctx, "local run needs both -event and -diff")
-			return exitConfigError
-		}
-		if err := runLocal(ctx, cfg, logger, getenv, *eventPath, *diffPath, stdout); err != nil {
-			logger.ErrorContext(ctx, "local run failed", "error", err)
-			if errors.Is(err, context.Canceled) {
-				return exitOK
-			}
-			return exitLocalError
-		}
-	}
-	return exitOK
 }

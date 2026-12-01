@@ -16,21 +16,6 @@ import (
 	"github.com/Maria-Bordunova/ai-reviewer/internal/report"
 )
 
-// localEvent is the subset of a pull_request event payload used by the local run.
-type localEvent struct {
-	PullRequest struct {
-		Number int    `json:"number"`
-		Title  string `json:"title"`
-		Body   string `json:"body"`
-		Base   struct {
-			SHA string `json:"sha"`
-		} `json:"base"`
-		Head struct {
-			SHA string `json:"sha"`
-		} `json:"head"`
-	} `json:"pull_request"`
-}
-
 type localFinding struct {
 	Path       string `json:"path"`
 	Line       int    `json:"line"`
@@ -109,13 +94,9 @@ func runLocal(ctx context.Context, cfg config.Config, log *slog.Logger, getenv f
 
 func readLocalPR(eventPath, diffPath string) (domain.PullRequest, error) {
 	var pr domain.PullRequest
-	raw, err := os.ReadFile(eventPath) //nolint:gosec // G304: path given by the operator on the command line
+	ev, err := readEvent(eventPath)
 	if err != nil {
-		return pr, fmt.Errorf("read event: %w", err)
-	}
-	var ev localEvent
-	if err := json.Unmarshal(raw, &ev); err != nil {
-		return pr, fmt.Errorf("parse event %s: %w", eventPath, err)
+		return pr, err
 	}
 	pr.Number, pr.Title, pr.Body = ev.PullRequest.Number, ev.PullRequest.Title, ev.PullRequest.Body
 	pr.BaseSHA, pr.HeadSHA = ev.PullRequest.Base.SHA, ev.PullRequest.Head.SHA
