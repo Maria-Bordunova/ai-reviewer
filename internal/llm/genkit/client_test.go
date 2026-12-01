@@ -154,6 +154,12 @@ func TestNew_Validation(t *testing.T) {
 	_, err = New(ctx, Options{Provider: config.ProviderGoogleAI, APIKey: fakeKey})
 	require.ErrorContains(t, err, "model is empty")
 
-	_, err = New(ctx, Options{Provider: config.ProviderAnthropic, Model: "m", APIKey: fakeKey})
-	require.ErrorContains(t, err, "not implemented yet")
+	_, err = New(ctx, Options{Provider: "nope", Model: "m", APIKey: fakeKey})
+	require.ErrorContains(t, err, "not supported")
+
+	_, err = New(ctx, Options{Provider: config.ProviderAnthropic, Model: "m"})
+	require.ErrorIs(t, err, ErrNoAPIKey)
+
+	_, err = New(ctx, Options{Provider: config.ProviderOpenAICompatible, Model: "m", APIKey: fakeKey})
+	require.ErrorContains(t, err, "base_url is required")
 }

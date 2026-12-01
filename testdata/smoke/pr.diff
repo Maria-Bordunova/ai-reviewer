@@ -1,0 +1,38 @@
+diff --git a/cache/cache.go b/cache/cache.go
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/cache/cache.go
+@@ -0,0 +1,32 @@
++package cache
++
++import (
++	"database/sql"
++	"fmt"
++)
++
++type Cache struct {
++	db    *sql.DB
++	users map[int]string
++}
++
++func New(db *sql.DB) *Cache {
++	return &Cache{db: db}
++}
++
++// User returns the user name, loading it from the database on a miss.
++// It is called from many goroutines.
++func (c *Cache) User(id string) (string, error) {
++	if name, ok := c.users[len(id)]; ok {
++		return name, nil
++	}
++	q := fmt.Sprintf("SELECT name FROM users WHERE id = '%s'", id)
++	row := c.db.QueryRow(q)
++	var name string
++	if err := row.Scan(&name); err != nil {
++		return "", nil
++	}
++	c.users[len(id)] = name
++	return name, nil
++}
++

@@ -8,9 +8,9 @@
 
 | Поле | Тип | По умолчанию | Валидация |
 |---|---|---|---|
-| `provider` | string | `anthropic` | `anthropic` \| `openai-compatible` \| `ollama` \| `googleai` (без учёта регистра; `googleai` — Google AI Studio / Gemini API) |
-| `model` | string | `claude-sonnet-4-5` для `anthropic`, `gemini-3.7-flash` для `googleai` | обязательна для `openai-compatible` и `ollama` |
-| `base_url` | string | `""` | `http(s)://…`; обязателен для `openai-compatible`; для `googleai` необязателен (прокси/шлюз вместо `generativelanguage.googleapis.com`) |
+| `provider` | string | `googleai` | `anthropic` \| `openai-compatible` \| `ollama` \| `googleai` (без учёта регистра; `googleai` — Google AI Studio / Gemini API) |
+| `model` | string | `gemini-3.7-flash` для `googleai`, `claude-opus-5-5` для `anthropic` | обязательна для `openai-compatible` и `ollama` |
+| `base_url` | string | `""` | `http(s)://…`; обязателен для `openai-compatible` (например `https://dashscope-intl.aliyuncs.com/compatible-mode/v1`, `https://openrouter.ai/api/v1`); для `ollama` по умолчанию `http://localhost:11434`; для `googleai`/`anthropic` необязателен (прокси/шлюз) |
 | `language` | string | `ru` | не пустой; влияет только на текст, который пишет LLM (находки и абзац summary). Служебный текст summary и сообщения golangci-lint всегда на английском |
 | `min_severity` | string | `warning` | `info` \| `warning` \| `error` |
 | `max_comments` | int | 20 | > 0 |
@@ -67,10 +67,31 @@ golangci-lint run --output.json.path=stdout --show-stats=false --issues-exit-cod
 
 ## LLM-слой (Genkit)
 
-- Ключ провайдера читается только из `AI_REVIEW_API_KEY` (в Action — input `api-key`). Переменные `GEMINI_API_KEY`/`GOOGLE_API_KEY`, которые плагин Genkit читает сам, не используются: ключ всегда передаётся плагину явно, при пустом ключе `New` возвращает `ErrNoAPIKey`.
-- `googleai`: плагин `plugins/googlegenai` (Genkit v1.14.0), backend Gemini API; ключ уходит заголовком `x-goog-api-key`, модель адресуется как `googleai/<model>`.
-- Вызовы: `GenerateData[T](ctx, client, system, prompt)` — структурированный JSON-ответ по схеме типа `T`; системный промпт и пользовательские данные передаются раздельно. `temperature` фиксирована (0.2), таймаут на вызов — `request_timeout`.
-- Smoke-проверка: `AI_REVIEW_API_KEY=… make smoke-googleai` (опционально `AI_REVIEW_MODEL=…`).
+- Ключ провайдера читается только из `AI_REVIEW_API_KEY` (в Action — input `api-key`). Собственные переменные плагинов (`GEMINI_API_KEY`, `GOOGLE_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OLLAMA_API_KEY`) не используются: ключ всегда передаётся плагину явно.
+- Провайдеры (один плагин на запуск, Genkit v1.14.0):
+
+| `provider` | Плагин | Ключ | Модель в Genkit | Параметры запроса |
+|---|---|---|---|---|
+| `googleai` | `plugins/googlegenai` (Gemini API) | обязателен, заголовок `x-goog-api-key` | `googleai/<model>` | `temperature` 0.2 |
+| `anthropic` | `plugins/anthropic` (anthropic-sdk-go v1.23.0) | обязателен, `x-api-key` | `anthropic/<model>` | `max_tokens` 16000, **без** `temperature` (текущие модели Claude отклоняют sampling-параметры) |
+| `openai-compatible` | `plugins/compat_oai` (openai-go v1.8.2), `base_url` обязателен | необязателен (self-hosted), `Authorization: Bearer` | `openai-compatible/<model>` | `temperature` 0.2 |
+| `ollama` | `plugins/ollama`, `base_url` по умолчанию `http://localhost:11434` | необязателен; если задан — `Authorization: Bearer` (hosted/proxy) | `ollama/<model>` | `options.temperature` 0.2 |
+
+- Ответ модели — JSON по схеме `{summary: string, findings: [{path, line, severity: info|warning|error, category: bug|security|performance|style|tests|maintainability, message, suggestion?}]}`. Genkit проверяет ответ по схеме (типы, enum, лишние поля); несоответствие — невалидный ответ.
+- Невалидный ответ или ошибка вызова → один повтор. После второй неудачи батч пропускается, в `LLMOutput.Warnings` попадает предупреждение с перечнем файлов. `Review` возвращает ошибку, только если упали **все** батчи.
+- Валидация находок после схемы: `path` (без `./`) — один из файлов батча; `line ≥ 1`; непустой `message`; не больше `max_comments` находок на батч; `message`/`suggestion` обрезаются до 2000 символов. Попадание `line` в добавленные строки проверяет `report.SelectFindings` (этап 6).
+- Батчи: файлы в исходном порядке, бюджет `max_batch_chars` по размеру отрендеренного diff (+32 символа на файл); файл больше бюджета идёт отдельным батчем. Параллелизм — `llm_concurrency` (`errgroup.SetLimit`), таймаут на вызов — `request_timeout`. Порядок находок и summary батчей сохраняет порядок файлов; summary батчей склеиваются через пустую строку.
+- Каждому батчу передаются только находки линтера по его файлам.
+
+### Промпт (`internal/llm/prompt`, `PromptVersion = "v1"`)
+
+- Шаблоны `templates/system.tmpl` и `templates/user.tmpl` встроены через `embed`.
+- System-сообщение содержит только инструкции, язык (`language` → название языка) и лимит находок; содержимое PR туда не попадает.
+- User-сообщение — три блока с разделителями `<<<BEGIN NAME nonce>>>` / `<<<END NAME nonce>>>`: `PROJECT_RULES` (`rules`), `LINTER_FINDINGS`, `PR_DATA` (заголовок, описание, diff файлов в виде `### FILE: path` + строки `<номер новой версии> <+|-| > | текст`). `nonce` = первые 16 hex sha256 от версии промпта и всего содержимого блоков, поэтому автор PR не может заранее подделать закрывающий разделитель.
+
+### Локальный запуск
+
+`ai-reviewer -event <pull_request event JSON> -diff <unified diff>`: конфиг как обычно (inputs из env > `.github/ai-review.yml` > дефолты), отбор файлов `report.SelectFiles`, ревью LLM, результат — JSON в stdout (`provider`, `model`, `prompt_version`, `files_reviewed`, `files_skipped`, `summary`, `findings`, `input_tokens`, `output_tokens`, `warnings`). GitHub и линтер не вызываются.
 
 ## Маркеры в комментариях
 
@@ -95,3 +116,4 @@ golangci-lint run --output.json.path=stdout --show-stats=false --issues-exit-cod
 |---|---|
 | 0 | успешный прогон **или** ошибка внешних сервисов (fail-open) |
 | 1 | ошибка конфигурации (невалидный YAML, значения, inputs) |
+| 2 | только локальный запуск (`-event`/`-diff`): не удалось прочитать вход или все батчи LLM упали |

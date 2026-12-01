@@ -34,9 +34,9 @@ func TestResolve_DefaultsWhenFileMissing(t *testing.T) {
 	require.NoError(t, err)
 
 	want := Default()
-	want.Model = DefaultAnthropicModel
+	want.Model = DefaultGoogleAIModel
 	assert.Equal(t, want, cfg)
-	assert.Equal(t, ProviderAnthropic, cfg.Provider)
+	assert.Equal(t, ProviderGoogleAI, cfg.Provider)
 	assert.Equal(t, domain.SeverityWarning, cfg.MinSeverity)
 	assert.Equal(t, 3, cfg.LLMConcurrency)
 	assert.True(t, cfg.Linters.Golangci)
@@ -47,7 +47,7 @@ func TestResolve_EmptyAndCommentOnlyFile(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			cfg, err := Resolve(writeConfig(t, content, nil).get)
 			require.NoError(t, err)
-			assert.Equal(t, DefaultAnthropicModel, cfg.Model)
+			assert.Equal(t, DefaultGoogleAIModel, cfg.Model)
 			assert.Equal(t, 20, cfg.MaxComments)
 		})
 	}

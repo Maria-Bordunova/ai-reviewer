@@ -158,3 +158,43 @@ func (f *File) Numbered() string {
 	}
 	return b.String()
 }
+
+// FilePatch is one file of a multi-file unified diff (e.g. `git diff` output),
+// with Patch in the GitHub API form: hunks only, without file headers.
+type FilePatch struct {
+	Path, PreviousPath string
+	Added, Deleted     bool
+	Binary             bool
+	Patch              string
+}
+
+// SplitPatch parses a multi-file unified diff into per-file patches. It is used
+// for local runs, where the diff comes from `git diff` instead of the GitHub API.
+func SplitPatch(text string) ([]FilePatch, error) {
+	files, _, err := gitdiff.Parse(strings.NewReader(text))
+	if err != nil {
+		return nil, fmt.Errorf("diff: parse: %w", err)
+	}
+	out := make([]FilePatch, 0, len(files))
+	for _, f := range files {
+		fp := FilePatch{
+			Path:    f.NewName,
+			Added:   f.IsNew,
+			Deleted: f.IsDelete,
+			Binary:  f.IsBinary,
+		}
+		if f.IsDelete {
+			fp.Path = f.OldName
+		}
+		if f.IsRename || f.IsCopy {
+			fp.PreviousPath = f.OldName
+		}
+		var b strings.Builder
+		for _, frag := range f.TextFragments {
+			b.WriteString(frag.String())
+		}
+		fp.Patch = b.String()
+		out = append(out, fp)
+	}
+	return out, nil
+}

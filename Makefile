@@ -4,7 +4,7 @@ OWNER   ?= maria-bordunova
 IMAGE   ?= ghcr.io/$(OWNER)/ai-pr-reviewer
 VERSION ?= dev
 
-.PHONY: build test cover lint docker tidy smoke-googleai
+.PHONY: build test cover lint docker tidy smoke-llm smoke-local
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/ai-reviewer ./cmd/ai-reviewer
@@ -24,8 +24,11 @@ docker:
 tidy:
 	go mod tidy
 
+# Live LLM ping. Needs AI_REVIEW_API_KEY; AI_REVIEW_PROVIDER (default googleai),
+# AI_REVIEW_MODEL and AI_REVIEW_BASE_URL are optional.
+smoke-llm:
+	go test -tags integration -count=1 -run LLMLive -v ./internal/llm/genkit
 
-# Live call to Google AI Studio (Gemini API). Needs AI_REVIEW_API_KEY in the environment;
-# AI_REVIEW_MODEL optionally overrides the default model.
-smoke-googleai:
-	go test -tags integration -count=1 -run GoogleAILive -v ./internal/llm/genkit
+# Local review of testdata/smoke with the provider from inputs/config (README, "Local smoke test").
+smoke-local:
+	go run ./cmd/ai-reviewer -event testdata/smoke/event.json -diff testdata/smoke/pr.diff

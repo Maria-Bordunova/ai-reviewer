@@ -1,0 +1,12 @@
+{
+  "action": "opened",
+  "number": 1,
+  "pull_request": {
+    "number": 1,
+    "title": "Add user cache",
+    "body": "Adds an in-memory cache for user lookups.",
+    "base": { "sha": "0000000000000000000000000000000000000001" },
+    "head": { "sha": "0000000000000000000000000000000000000002" }
+  },
+  "repository": { "full_name": "example/demo" }
+}

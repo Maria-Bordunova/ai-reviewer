@@ -35,7 +35,7 @@ const (
 // Default models used when no model is configured. openai-compatible and ollama
 // have no sensible default and require an explicit model.
 const (
-	DefaultAnthropicModel = "claude-sonnet-4-5"
+	DefaultAnthropicModel = "claude-opus-5-5"
 	DefaultGoogleAIModel  = "gemini-3.7-flash"
 )
 
@@ -84,7 +84,7 @@ type Config struct {
 // Default returns the built-in defaults.
 func Default() Config {
 	return Config{
-		Provider:       ProviderAnthropic,
+		Provider:       ProviderGoogleAI,
 		Language:       "ru",
 		MinSeverity:    domain.SeverityWarning,
 		MaxComments:    20,

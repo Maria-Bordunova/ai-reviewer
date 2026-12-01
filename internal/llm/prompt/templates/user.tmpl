@@ -1,0 +1,19 @@
+<<<BEGIN PROJECT_RULES {{.Nonce}}>>>
+{{if .Rules}}{{.Rules}}{{else}}(none){{end}}
+<<<END PROJECT_RULES {{.Nonce}}>>>
+
+<<<BEGIN LINTER_FINDINGS {{.Nonce}}>>>
+{{if .LinterFindings}}{{range .LinterFindings}}- {{.Path}}:{{.Line}} [{{.Severity}}] {{.Message}}
+{{end}}{{else}}(none)
+{{end}}<<<END LINTER_FINDINGS {{.Nonce}}>>>
+
+<<<BEGIN PR_DATA {{.Nonce}}>>>
+Title: {{.Title}}
+
+Description:
+{{if .Body}}{{.Body}}{{else}}(empty){{end}}
+{{range .Files}}
+### FILE: {{.Path}}
+{{.Diff}}{{end}}<<<END PR_DATA {{.Nonce}}>>>
+
+Review the files in PR_DATA and answer with the JSON object only.
