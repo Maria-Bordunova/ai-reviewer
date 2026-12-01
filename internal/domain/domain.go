@@ -148,6 +148,9 @@ type LLMOutput struct {
 	Findings     []Finding
 	InputTokens  int
 	OutputTokens int
+	// Warnings describe partial failures (e.g. a batch dropped after an invalid
+	// answer); they are shown in the review summary.
+	Warnings []string
 }
 
 // Tool describes a context tool that may be exposed to the LLM (agentic mode, ADR-0002).
