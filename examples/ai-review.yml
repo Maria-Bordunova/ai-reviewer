@@ -1,0 +1,30 @@
+# Copy to .github/ai-review.yml. Every key is optional; shown values are the defaults
+# unless marked "example". The file is read from the PR base commit: a pull request
+# cannot change its own review settings.
+
+provider: googleai          # googleai | anthropic | openai-compatible | ollama
+# model: gemini-3.7-flash   # default per provider: gemini-3.7-flash, claude-opus-5-5…
+# base_url: https://openrouter.ai/api/v1   # openai-compatible / ollama
+language: ru                # language of the comments
+min_severity: warning       # info | warning | error
+max_comments: 20            # inline comments per run
+max_files: 50               # files per run; the rest is listed as not reviewed
+max_patch_bytes: 65536      # larger file patches are skipped
+max_batch_chars: 60000      # diff characters per LLM request
+llm_concurrency: 3          # parallel LLM requests
+request_timeout: 120s       # per LLM request
+
+exclude:                    # example; vendor/, *.pb.go, *_gen.go, lock files are always excluded
+  - "**/*.sql"
+  - "docs/**"
+
+linters:
+  golangci: true            # uses the repository's own .golangci.yml
+
+reviewers: []               # example: [ai-review-bot, "@acme/go-reviewers"]
+
+# Team rules passed to the LLM. Example:
+rules: |
+  - Wrap errors with %w and add context; never ignore a returned error.
+  - Exported identifiers have doc comments.
+  - context.Context is the first parameter; no global state.

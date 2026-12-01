@@ -1,0 +1,51 @@
+# Copy to .github/workflows/ai-review.yml in your repository.
+#
+# The review runs when the pull request has the `ai-review` label, or when a
+# review is requested from one of REVIEWERS below (keep the list in sync with the
+# `reviewers` input). Pushes to a labelled PR are reviewed incrementally.
+#
+# Secret: AI_REVIEW_API_KEY (Settings → Secrets and variables → Actions).
+name: ai-review
+
+on:
+  pull_request:
+    types: [labeled, synchronize, review_requested, reopened]
+
+# Read the code, write review comments. Nothing else.
+permissions:
+  contents: read
+  pull-requests: write
+
+# One review per PR at a time; a newer push cancels the running review.
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Fork PRs get no secrets and a read-only token: skipped (see README, Security).
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (
+        contains(github.event.pull_request.labels.*.name, 'ai-review') ||
+        contains(fromJSON('["ai-review-bot"]'), github.event.requested_reviewer.login) ||
+        contains(fromJSON('["ai-review-bot"]'), github.event.requested_team.slug)
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The PR head itself (not the merge commit) with full history: golangci-lint
+      # runs with --new-from-rev=<base> and needs the base commit.
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: Maria-Bordunova/ai-reviewer@v1
+        with:
+          api-key: ${{ secrets.AI_REVIEW_API_KEY }}
+          reviewers: ai-review-bot
+          # provider: anthropic            # default: googleai (gemini-3.7-flash)
+          # model: claude-opus-5-5
+          # min-severity: warning
