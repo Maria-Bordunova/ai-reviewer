@@ -54,7 +54,7 @@ jobs:
       packages: write   # push to GHCR
     env:
       # GHCR names must be lowercase.
-      IMAGE: ghcr.io/maria-bordunova/ai-pr-reviewer
+      IMAGE: ghcr.io/maria-bordunova/ai-reviewer
     steps:
       - uses: actions/checkout@v7.0.1
 

@@ -1,7 +1,7 @@
 # GHCR requires lowercase names; the Go module path keeps the original case
 # (github.com/Maria-Bordunova/ai-reviewer, see go.mod).
 OWNER   ?= maria-bordunova
-IMAGE   ?= ghcr.io/$(OWNER)/ai-pr-reviewer
+IMAGE   ?= ghcr.io/$(OWNER)/ai-reviewer
 VERSION ?= dev
 
 .PHONY: build test cover lint docker tidy smoke-llm smoke-local
