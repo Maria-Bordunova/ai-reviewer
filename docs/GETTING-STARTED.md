@@ -73,7 +73,7 @@ Workflow скачивает код PR и запускает Action ai-reviewer (
 
 ```sh
 git ls-remote --tags https://github.com/Maria-Bordunova/ai-reviewer v1
-docker pull ghcr.io/maria-bordunova/ai-pr-reviewer:v1
+docker pull ghcr.io/maria-bordunova/ai-reviewer:v1
 ```
 
 - Если первая команда выводит строку с `refs/tags/v1`, а вторая скачивает образ без
@@ -121,7 +121,7 @@ GHCR создаёт новые пакеты **приватными**. Други
 приватный образ, и у них Action упадёт с ошибкой `denied`.
 
 1. На GitHub нажмите на свой аватар → **Your profile** → вкладка **Packages**.
-2. Откройте пакет **ai-pr-reviewer**.
+2. Откройте пакет **ai-reviewer**.
 3. Справа внизу нажмите **Package settings**.
 4. В разделе **Danger Zone** нажмите **Change visibility** → выберите **Public** →
    введите имя пакета для подтверждения → **I understand…**.
@@ -416,7 +416,7 @@ git push -u origin try-ai-review
    выполняется).
 2. Откройте его и job **review**. Шаги по порядку:
    - **Set up job**;
-   - **Pull ghcr.io/maria-bordunova/ai-pr-reviewer:v1** — скачивание образа (в
+   - **Pull ghcr.io/maria-bordunova/ai-reviewer:v1** — скачивание образа (в
      некоторых версиях раннера это происходит внутри **Set up job**);
    - **Run actions/checkout** — скачивание кода;
    - **Run Maria-Bordunova/ai-reviewer@v1** — само ревью.

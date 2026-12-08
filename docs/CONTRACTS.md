@@ -96,7 +96,7 @@
 - в `if:` workflow, чтобы не тратить минуты раннера;
 - в бинаре после загрузки конфига. На PR стоит метка `ai-review` (без учёта регистра), **или** ревью запрошено у логина либо команды из `reviewers`. Проверяются `requested_reviewer`/`requested_team` события и `pull_request.requested_reviewers`/`requested_teams`. Команда сравнивается по slug, а `@org/team`, `org/team` и `team` считаются одним и тем же. Не назначен: exit 0 без публикации, причина пишется в step summary.
 
-**`action.yml`:** `runs.using: docker`, `image: docker://ghcr.io/maria-bordunova/ai-pr-reviewer:v1`. Все inputs необязательны. Значение по умолчанию есть только у `github-token` (`${{ github.token }}`): input с default всегда перекрывал бы `.github/ai-review.yml`. Тест `TestActionMetadata` следит за этим.
+**`action.yml`:** `runs.using: docker`, `image: docker://ghcr.io/maria-bordunova/ai-reviewer:v1`. Все inputs необязательны. Значение по умолчанию есть только у `github-token` (`${{ github.token }}`): input с default всегда перекрывал бы `.github/ai-review.yml`. Тест `TestActionMetadata` следит за этим.
 
 **Образ:**
 

@@ -45,7 +45,7 @@ A config file (`.github/ai-review.yml`) is optional: without it the defaults are
   and that only works after the maintainer has published version `v1`. Two things
   must exist:
   - the git tag `v1` in this repository;
-  - a **public** image `ghcr.io/maria-bordunova/ai-pr-reviewer:v1`.
+  - a **public** image `ghcr.io/maria-bordunova/ai-reviewer:v1`.
 
   If either is missing, every run fails at the "Set up job" step (see
   [Troubleshooting](#troubleshooting)). How to publish: [Publishing a release](#publishing-a-release).
@@ -210,7 +210,7 @@ the reviewer, because `if:` cannot read inputs.
 | The run is grey, *skipped* | the `if:` did not match: no `ai-review` label (check the spelling), or the PR is from a fork | add the label; fork PRs are not supported |
 | `Unable to resolve action Maria-Bordunova/ai-reviewer@v1` / `unable to find version v1` | the Action has not been released yet | the maintainer publishes `v1` ([Publishing a release](#publishing-a-release)) |
 | `... is not allowed to be used in <repo>` | your organization allows only selected actions | Settings → Actions → General → *Allow … and select non-…, actions*: add `Maria-Bordunova/ai-reviewer@*` (or ask an admin) |
-| `denied` / `unauthorized` when pulling `ghcr.io/maria-bordunova/ai-pr-reviewer` | the image is private or missing | the maintainer makes the GHCR package public |
+| `denied` / `unauthorized` when pulling `ghcr.io/maria-bordunova/ai-reviewer` | the image is private or missing | the maintainer makes the GHCR package public |
 | `Resource not accessible by integration` in the log, no comments | the job token cannot write to pull requests | keep the `permissions:` block; if your organization caps token permissions, ask an admin to allow `pull-requests: write` |
 | Summary: "LLM review disabled: AI_REVIEW_API_KEY is not set" | the secret is missing, misspelled, or the PR is from Dependabot (it has no access to normal secrets) | create the secret with the exact name; for Dependabot add the same secret under Settings → Secrets → *Dependabot* |
 | Summary warning "golangci-lint did not complete: … base commit … is not in the checkout" | the checkout is shallow | `fetch-depth: 0` in the checkout step |
@@ -385,12 +385,12 @@ once before anyone can use the Action, and again for each new version.
    tag `v1` to this commit. That tag is what `uses: …@v1` resolves to.
 4. **Only once, after the first release: make the image public.** GHCR creates new
    packages as private, and other repositories cannot pull a private image. On GitHub,
-   open your profile → *Packages* → `ai-pr-reviewer` → *Package settings* → *Change
+   open your profile → *Packages* → `ai-reviewer` → *Package settings* → *Change
    visibility* → *Public*.
 5. Check from any machine:
 
    ```sh
-   docker pull ghcr.io/maria-bordunova/ai-pr-reviewer:v1
+   docker pull ghcr.io/maria-bordunova/ai-reviewer:v1
    git ls-remote --tags https://github.com/Maria-Bordunova/ai-reviewer v1
    ```
 
@@ -407,7 +407,7 @@ the `ai-review` label on a pull request.
 ```sh
 make build test lint                                      # build, unit tests with -race, golangci-lint
 go test -race -tags integration -run Integration ./...    # needs git and golangci-lint
-make docker                                               # ghcr.io/maria-bordunova/ai-pr-reviewer:dev
+make docker                                               # ghcr.io/maria-bordunova/ai-reviewer:dev
 ```
 
 - **Layout:**
