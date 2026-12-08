@@ -1,0 +1,40 @@
+name: self-review
+
+# Dogfooding: the action reviews pull requests of this repository with the code of
+# the pull request itself (the image is built from its Dockerfile, not pulled).
+# Trigger: the ai-review label, as for consumers (examples/workflow.yml).
+on:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: self-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'ai-review')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # action.yml points at the released image; build the local one instead.
+      - name: Use the local Dockerfile
+        run: |
+          sed -i 's|^  image: .*|  image: Dockerfile|' action.yml
+          grep -n 'image:' action.yml
+
+      - uses: ./
+        with:
+          api-key: ${{ secrets.AI_REVIEW_API_KEY }}

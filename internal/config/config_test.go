@@ -276,3 +276,22 @@ func TestResolveData(t *testing.T) {
 	_, err = ResolveData([]byte("max_comments: 0\n"), "x", env(nil))
 	require.ErrorIs(t, err, ErrInvalid)
 }
+
+// The documented example config must stay valid and match the defaults it claims.
+func TestExampleConfig(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "examples", "ai-review.yml"))
+	require.NoError(t, err)
+	cfg, err := ResolveData(data, "examples/ai-review.yml", func(string) string { return "" })
+	require.NoError(t, err)
+	def := Default()
+	assert.Equal(t, def.Provider, cfg.Provider)
+	assert.Equal(t, def.MinSeverity, cfg.MinSeverity)
+	assert.Equal(t, def.MaxComments, cfg.MaxComments)
+	assert.Equal(t, def.MaxFiles, cfg.MaxFiles)
+	assert.Equal(t, def.MaxPatchBytes, cfg.MaxPatchBytes)
+	assert.Equal(t, def.MaxBatchChars, cfg.MaxBatchChars)
+	assert.Equal(t, def.LLMConcurrency, cfg.LLMConcurrency)
+	assert.Equal(t, def.RequestTimeout, cfg.RequestTimeout)
+	assert.Equal(t, def.Linters, cfg.Linters)
+	assert.NotEmpty(t, cfg.Rules)
+}

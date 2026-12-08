@@ -27,6 +27,9 @@ const (
 	exitLocalError  = 2 // local smoke run only; the Action itself is fail-open
 )
 
+// version is set at build time (-ldflags "-X main.version=v1.2.3").
+var version = "dev"
+
 func main() {
 	os.Exit(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
 }
@@ -35,6 +38,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	logger := slog.New(slog.NewJSONHandler(stderr, nil))
 	// Libraries that log through the default logger (Genkit) keep the JSON format.
 	slog.SetDefault(logger)
+	logger.Info("ai-reviewer", "version", version)
 
 	fs := flag.NewFlagSet("ai-reviewer", flag.ContinueOnError)
 	fs.SetOutput(stderr)

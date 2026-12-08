@@ -1,0 +1,47 @@
+name: AI PR Reviewer
+description: >-
+  Reviews a pull request with golangci-lint and an LLM (via Genkit) and posts one
+  review with inline comments plus a sticky summary. Never blocks the merge.
+author: Maria Bordunova
+branding:
+  icon: eye
+  color: blue
+
+# Optional inputs have no defaults on purpose: an input that is set overrides
+# .github/ai-review.yml (read from the PR base commit), an empty one does not.
+inputs:
+  github-token:
+    description: Token for the GitHub API (needs pull-requests:write, contents:read).
+    required: false
+    default: ${{ github.token }}
+  api-key:
+    description: >-
+      LLM provider API key (pass a secret). Without it only the linter runs and the
+      summary says that the LLM review is disabled.
+    required: false
+  provider:
+    description: googleai | anthropic | openai-compatible | ollama (default from the config file, else googleai).
+    required: false
+  model:
+    description: Model name (default from the config file, else the provider default).
+    required: false
+  base-url:
+    description: Endpoint for openai-compatible (DashScope, OpenRouter, vLLM…) or ollama.
+    required: false
+  config-path:
+    description: Config file path in the repository (default .github/ai-review.yml).
+    required: false
+  reviewers:
+    description: >-
+      Logins or teams (comma or newline separated) whose review request triggers
+      the AI review, in addition to the ai-review label.
+    required: false
+  min-severity:
+    description: info | warning | error — minimum severity of inline comments (default warning).
+    required: false
+
+runs:
+  using: docker
+  # The released image: nothing is built on the consumer's runner.
+  # self-review.yml points this at the Dockerfile to test the current code.
+  image: docker://ghcr.io/maria-bordunova/ai-pr-reviewer:v1

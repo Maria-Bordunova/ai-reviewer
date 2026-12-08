@@ -62,3 +62,34 @@ jobs:
       - uses: golangci/golangci-lint-action@v9.3.0
         with:
           version: v2.15.0
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4.4.1
+      - name: Build the image
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          tags: ai-pr-reviewer:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test the image
+        run: |
+          docker run --rm --entrypoint golangci-lint ai-pr-reviewer:ci version
+          docker run --rm --entrypoint git ai-pr-reviewer:ci --version
+          docker run --rm --entrypoint go ai-pr-reviewer:ci version
+          test "$(docker run --rm --entrypoint id ai-pr-reviewer:ci -u)" = 1001
+          # Outside GitHub Actions the binary exits 1 (configuration error) and logs JSON.
+          set +e
+          out=$(docker run --rm ai-pr-reviewer:ci 2>&1)
+          code=$?
+          set -e
+          echo "$out"
+          test "$code" = 1
+          echo "$out" | grep -q '"msg":"configuration error"'

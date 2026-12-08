@@ -101,6 +101,16 @@ func runAction(ctx context.Context, log *slog.Logger, getenv func(string) string
 	}
 	logConfig(ctx, log, cfg)
 
+	ok, why := ev.assigned(cfg.Reviewers)
+	if !ok {
+		res := review.Result{Owner: env.owner, Repo: env.repo, Number: ev.PullRequest.Number,
+			Skipped: fmt.Sprintf("the pull request is not assigned to the AI reviewer (no %q label, no review requested from the reviewers input)", TriggerLabel)}
+		log.InfoContext(ctx, "review skipped", "reason", res.Skipped, "action", ev.Action)
+		writeStepSummary(ctx, log, env, res)
+		return nil
+	}
+	log.InfoContext(ctx, "pull request assigned", "trigger", why, "action", ev.Action)
+
 	deps := review.Deps{VCS: vcs}
 	if cfg.Linters.Golangci {
 		deps.Linter = golangci.New(golangci.Options{WorkDir: env.workspace, Logger: log})
@@ -138,12 +148,17 @@ func runAction(ctx context.Context, log *slog.Logger, getenv func(string) string
 		"review_posted", res.ReviewPosted, "summary_posted", res.SummaryPosted,
 		"input_tokens", res.InputTokens, "output_tokens", res.OutputTokens, "warnings", len(res.Warnings))
 
-	if env.stepSummary != "" {
-		if err := appendFile(env.stepSummary, res.Markdown()); err != nil {
-			log.WarnContext(ctx, "cannot write the step summary", "error", err)
-		}
-	}
+	writeStepSummary(ctx, log, env, res)
 	return nil
+}
+
+func writeStepSummary(ctx context.Context, log *slog.Logger, env actionEnv, res review.Result) {
+	if env.stepSummary == "" {
+		return
+	}
+	if err := appendFile(env.stepSummary, res.Markdown()); err != nil {
+		log.WarnContext(ctx, "cannot write the step summary", "error", err)
+	}
 }
 
 // loadConfig reads the config file from the PR base commit, so the pull request
