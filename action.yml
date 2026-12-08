@@ -44,4 +44,4 @@ runs:
   using: docker
   # The released image: nothing is built on the consumer's runner.
   # self-review.yml points this at the Dockerfile to test the current code.
-  image: docker://ghcr.io/maria-bordunova/ai-pr-reviewer:v1
+  image: docker://ghcr.io/maria-bordunova/ai-reviewer:v1

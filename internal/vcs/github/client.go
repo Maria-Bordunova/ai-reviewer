@@ -89,7 +89,7 @@ func New(opts Options) (*Client, error) {
 	clientOpts := []gh.ClientOptionsFunc{
 		gh.WithAuthToken(opts.Token),
 		gh.WithHTTPClient(&http.Client{Transport: transport}),
-		gh.WithUserAgent("ai-pr-reviewer"),
+		gh.WithUserAgent("ai-reviewer"),
 	}
 	if opts.BaseURL != "" {
 		u := opts.BaseURL

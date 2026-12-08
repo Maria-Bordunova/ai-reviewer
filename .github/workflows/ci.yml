@@ -76,18 +76,18 @@ jobs:
           context: .
           push: false
           load: true
-          tags: ai-pr-reviewer:ci
+          tags: ai-reviewer:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Smoke test the image
         run: |
-          docker run --rm --entrypoint golangci-lint ai-pr-reviewer:ci version
-          docker run --rm --entrypoint git ai-pr-reviewer:ci --version
-          docker run --rm --entrypoint go ai-pr-reviewer:ci version
-          test "$(docker run --rm --entrypoint id ai-pr-reviewer:ci -u)" = 1001
+          docker run --rm --entrypoint golangci-lint ai-reviewer:ci version
+          docker run --rm --entrypoint git ai-reviewer:ci --version
+          docker run --rm --entrypoint go ai-reviewer:ci version
+          test "$(docker run --rm --entrypoint id ai-reviewer:ci -u)" = 1001
           # Outside GitHub Actions the binary exits 1 (configuration error) and logs JSON.
           set +e
-          out=$(docker run --rm ai-pr-reviewer:ci 2>&1)
+          out=$(docker run --rm ai-reviewer:ci 2>&1)
           code=$?
           set -e
           echo "$out"

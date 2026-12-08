@@ -59,7 +59,7 @@ func TestActionMetadata(t *testing.T) {
 	}
 
 	assert.Equal(t, "docker", a.Runs.Using)
-	assert.Equal(t, "docker://ghcr.io/maria-bordunova/ai-pr-reviewer:v1", a.Runs.Image)
+	assert.Equal(t, "docker://ghcr.io/maria-bordunova/ai-reviewer:v1", a.Runs.Image)
 	assert.Equal(t, strings.ToLower(a.Runs.Image), a.Runs.Image, "GHCR names are lowercase")
 }
 
