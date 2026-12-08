@@ -1,6 +1,6 @@
 # Контракты
 
-Внешние интерфейсы и гарантии ai-reviewer v1. Архитектура описана в [ADR-0001](adr/0001-architecture-v1.md) и [ADR-0002](adr/0002-mcp-integration.md). Решения, которых нет в ADR, собраны в [DECISIONS-LOG.md](DECISIONS-LOG.md) (в тексте ниже ссылки вида №N).
+Внешние интерфейсы и гарантии ai-reviewer v1. Подключение шаг за шагом описано в [GETTING-STARTED.md](GETTING-STARTED.md). Архитектура описана в [ADR-0001](adr/0001-architecture-v1.md) и [ADR-0002](adr/0002-mcp-integration.md). Решения, которых нет в ADR, собраны в [DECISIONS-LOG.md](DECISIONS-LOG.md) (в тексте ниже ссылки вида №N).
 
 Содержание:
 - [Гарантии](#гарантии)

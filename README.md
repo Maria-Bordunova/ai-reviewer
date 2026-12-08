@@ -23,6 +23,11 @@ Every interface, format and guarantee is in [docs/CONTRACTS.md](docs/CONTRACTS.m
 
 ## Quick start
 
+> **New to GitHub Actions?** Follow the step-by-step guide (in Russian):
+> [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md). It goes from zero to the first
+> review, covers publishing the Action and getting the API key, and has a
+> troubleshooting section. This section is the short version.
+
 This section is for a repository that wants its pull requests reviewed (a
 *consumer*). You add three things to it:
 

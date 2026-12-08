@@ -1,5 +1,5 @@
 # Copy to .github/workflows/ai-review.yml in your repository and merge it into the
-# default branch. Step-by-step guide and troubleshooting: README, "Quick start".
+# default branch. Step-by-step guide and troubleshooting: docs/GETTING-STARTED.md.
 #
 # The review runs when the pull request has the `ai-review` label, or when a
 # review is requested from one of REVIEWERS below (keep the list in sync with the
